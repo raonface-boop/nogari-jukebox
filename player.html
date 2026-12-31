@@ -657,6 +657,12 @@
     el.className = 'notice' + (kind ? ' ' + kind : '');
   }
 
+  // 경고가 아닌 지난 안내문(정지했어요 등)은 새 곡을 시작할 때 지운다
+  function clearPlainNotice() {
+    const el = $('notice');
+    if (el && el.className === 'notice') setNotice('', '');
+  }
+
   /* =====================================================================
    * 5. 유튜브 IFrame Player API
    * ===================================================================== */
@@ -844,6 +850,7 @@
   function playNext(reason) {
     if (!playerReady || !player) { pendingStart = true; return; }
     userPaused = false;
+    clearPlainNotice();
     clearWatchdog();
     if (errorSkipTimer) { clearTimeout(errorSkipTimer); errorSkipTimer = null; }
 
@@ -959,6 +966,7 @@
       }
       if (st === ST_PAUSED || st === 5 || st === -1 || lastKnownState === ST_PAUSED) {
         userPaused = false;
+        clearPlainNotice();
         try { player.playVideo(); } catch (e) {}
         render();
         return;
@@ -1293,6 +1301,7 @@
 
       // ── 재생 / 이어하기 ──
       userPaused = false;
+      clearPlainNotice();
       clearTimeout(retryTimer); retryTimer = null;
       try { player.playVideo(); } catch (e) {}
       log('재생');
