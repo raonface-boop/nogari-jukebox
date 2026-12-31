@@ -283,6 +283,40 @@
   .birthday-btn.on { background: var(--blue); color: var(--cream); box-shadow: 3px 3px 0 var(--blue-deep); }
   .birthday-btn.on .bd-sub { color: var(--yellow); }
 
+  /* ── 📻 신청곡 후 비슷한 곡 이어 틀기 (라디오) ─────────────────── */
+  .radio-box { display: flex; flex-direction: column; gap: 8px; }
+  .radio-toggle {
+    width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 12px;
+    background: var(--paper); border: 2px solid var(--blue); color: var(--blue);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 14px; font-weight: 800; letter-spacing: -.01em; text-align: left; line-height: 1.3;
+    box-shadow: 2px 2px 0 var(--blue);
+  }
+  .radio-toggle .rt-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .radio-toggle .rt-state {
+    flex: none; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 800;
+    background: var(--cream); border: 1.5px solid var(--blue); color: var(--blue);
+  }
+  .radio-toggle.on { background: var(--blue-soft); }
+  .radio-toggle.on .rt-state { background: var(--yellow); color: var(--blue-deep); }
+  .radio-toggle:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--blue); }
+  .radio-status, .radio-now {
+    padding: 10px 12px; border-radius: 12px; background: var(--yellow-tint); border: 1.5px solid var(--blue);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap;
+  }
+  .radio-now { margin-top: 12px; }
+  .radio-status .rs-text, .radio-now .rn-text {
+    flex: 1 1 170px; min-width: 0; font-size: 13px; font-weight: 800; line-height: 1.45;
+    color: var(--blue-deep); overflow-wrap: anywhere;
+  }
+  .r-btn {
+    flex: none; min-height: 42px; padding: 6px 12px; border-radius: 10px;
+    border: 2px solid var(--blue); background: var(--paper); color: var(--blue);
+    font-size: 12.5px; font-weight: 800; white-space: nowrap; line-height: 1.2;
+    box-shadow: 2px 2px 0 var(--blue);
+  }
+  .r-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--blue); background: var(--blue-soft); }
+
   /* ── 푸터 ──────────────────────────────────────────────────────── */
   .foot { max-width: 1180px; margin: 0 auto; padding: 0 16px calc(30px + env(safe-area-inset-bottom)); }
   .foot-in { border-top: 1.5px solid rgba(29, 78, 216, .45); padding-top: 20px; text-align: center; font-size: 12.3px; font-weight: 700; color: var(--blue); line-height: 1.65; }
@@ -320,6 +354,10 @@
         </div>
         <h1 id="nowTitle" class="now-title">오후 5시 시작 버튼을 눌러 주세요</h1>
         <div id="nowMeta" class="now-meta">시작하면 손님 신청곡 → 매장 기본 플레이리스트 순서로 자동으로 이어져요.</div>
+        <div id="radioNow" class="radio-now" hidden>
+          <span id="radioNowText" class="rn-text"></span>
+          <button id="radioNowBackBtn" class="r-btn" type="button">↩ 원래 분위기로 복귀</button>
+        </div>
       </div>
     </section>
 
@@ -338,6 +376,16 @@
       <div class="mood-head">
         <span class="mood-title">🎶 분위기 바로 바꾸기</span>
         <span class="mood-now" id="presetNow">지금 분위기 확인 중…</span>
+      </div>
+      <div class="radio-box" id="radioBox">
+        <button id="radioToggleBtn" class="radio-toggle on" type="button" aria-pressed="true">
+          <span class="rt-label">📻 신청곡 후 비슷한 곡 이어 틀기</span>
+          <span class="rt-state" id="radioToggleState">켜짐</span>
+        </button>
+        <div class="radio-status" id="radioStatus" hidden>
+          <span id="radioStatusText" class="rs-text"></span>
+          <button id="radioBackBtn" class="r-btn" type="button">↩ 원래 분위기로 복귀</button>
+        </div>
       </div>
       <div class="preset-grid" id="presetGrid" role="group" aria-label="분위기 프리셋 6종"></div>
       <button id="birthdayBtn" class="birthday-btn" type="button">
@@ -431,6 +479,11 @@
   const VID_RE = /^[A-Za-z0-9_-]{11}$/;
   const MAX_QUEUE = 30;
   const MAX_PLAYLIST = 50;
+
+  // YouTube Data API v3 키 — guest.html과 같은 키(HTTP 리퍼러 제한 https://raonface-boop.github.io/*).
+  // 무료 하루 응답 한도(10,000유닛 · search.list 1회 = 100유닛)를 아끼기 위해 라디오 검색은 캐시와 1회 검색 원칙으로만 쓴다.
+  const YT_API_KEY = 'AIzaSyA_N1mDGuW4RIZrfTiqKZuvqeWq2Mvfw9I';
+  const YT_API = 'https://www.googleapis.com/youtube/v3/';
 
   const ST_PLAYING = 1, ST_PAUSED = 2, ST_BUFFERING = 3, ST_ENDED = 0;
 
@@ -644,7 +697,7 @@
       queue: [],
       nowPlaying: null,
       defaultPlaylist: presetItems(PRESETS[0]),
-      settings: { shuffleDefault: true, qrUrl: '' }
+      settings: { shuffleDefault: true, qrUrl: '', radioAfterRequest: true }
     };
   }
 
@@ -662,7 +715,7 @@
   function cleanNow(x) {
     const it = cleanItem(x);
     if (!it) return null;
-    it.source = (x.source === 'queue' || x.source === 'default' || x.source === 'birthday') ? x.source : 'default';
+    it.source = (x.source === 'queue' || x.source === 'default' || x.source === 'birthday' || x.source === 'radio') ? x.source : 'default';
     it.startedAt = Number(x.startedAt) || 0;
     return it;
   }
@@ -683,7 +736,9 @@
         : base.defaultPlaylist,
       settings: {
         shuffleDefault: !!(raw.settings && raw.settings.shuffleDefault),
-        qrUrl: (raw.settings && typeof raw.settings.qrUrl === 'string') ? raw.settings.qrUrl.slice(0, 500) : ''
+        qrUrl: (raw.settings && typeof raw.settings.qrUrl === 'string') ? raw.settings.qrUrl.slice(0, 500) : '',
+        // 📻 신청곡 후 비슷한 곡 이어 틀기 — 값이 없으면(옛 저장 상태) 기본 켜짐
+        radioAfterRequest: !(raw.settings && raw.settings.radioAfterRequest === false)
       }
     };
   }
@@ -703,7 +758,7 @@
     if (untouchedOld) {
       st.defaultPlaylist = presetItems(PRESETS[0]);
       st.presetId = PRESETS[0].id;
-      st.settings = st.settings || { shuffleDefault: true, qrUrl: '' };
+      st.settings = st.settings || { shuffleDefault: true, qrUrl: '', radioAfterRequest: true };
       st.settings.shuffleDefault = true;
       if (st.nowPlaying && !st.defaultPlaylist.some(function (x) { return x.videoId === st.nowPlaying.videoId; })) {
         st.nowPlaying = null;
@@ -1081,6 +1136,476 @@
   }
 
   /* =====================================================================
+   * 3.5 📻 신청곡 후 비슷한 곡 이어 틀기 (라디오 모드)
+   *   - 손님 신청곡이 시작되면 그 곡의 아티스트·제목으로 비슷한 단곡을 찾아
+   *     신청곡이 끝난 뒤 자동으로 이어 튼다.
+   *   - 쿼터 보호: localStorage 24시간 캐시 → 없을 때만 search.list 1회(100유닛)
+   *     + videos.list 1회(1유닛). 실패·결과 부족 시 내장 프리셋 6종(137곡) 폴백.
+   *   - 분위기 프리셋 칩을 누르거나 「원래 분위기로 복귀」를 누르면 즉시 해제.
+   * ===================================================================== */
+  const RADIO_CACHE_PREFIX = 'nogari_radio_v1:';
+  const RADIO_CACHE_TTL = 24 * 60 * 60 * 1000;
+  const RADIO_BLOCK_KEY = 'nogari_radio_api_block_v1';
+  const RADIO_BLOCK_MS = 30 * 60 * 1000;
+  const RADIO_MIN_TRACKS = 3;
+  const RADIO_MAX_TRACKS = 12;
+  const RADIO_MIN_DURATION = 60;
+  const RADIO_MAX_DURATION = 600;
+  const RADIO_RECENT_MAX = 20;
+  const RADIO_SEARCH_RESULTS = 15;
+
+  // 모음집·메들리·노래방·MR·커버 등 '단곡'이 아닌 결과를 거르는 말
+  const RADIO_NOISE_WORDS = [
+    '모음', '메들리', '1시간', '한시간', '연속듣기', 'playlist', '플레이리스트', '노래방', 'karaoke',
+    '반주', 'instrumental', 'inst', 'mr', '커버', 'cover', '리메이크', 'remake', 'shorts', 'reaction',
+    '리액션', '직캠', 'fancam', '버스킹', '일반인', 'teaser', '티저', '예고', 'trailer', 'full album',
+    '리믹스', 'remix', 'tribute', '1hour', 'loop', 'asmr', '피아노', 'piano', 'acapella', '아카펠라', 'mr제거'
+  ];
+  const RADIO_OFFICIAL_CHANNELS = [
+    'official', '1thek', 'stone music', 'bugs', 'genie', 'smtown', 'jyp', 'hybe', 'yg',
+    'kakao entertainment', 'warner', 'sony', 'universal', 'starship', 'bighit', 'danall'
+  ];
+  const RADIO_LIVE_WORDS = ['라이브', 'live', 'performance', '무대', 'stage', 'band', '밴드'];
+  const RADIO_PRESET_HINTS = [
+    { id: 'citypop', words: ['시티팝', 'citypop', 'city pop', '김현철', '윤상', '빛과 소금', '유재하', '장필순', '나미', '이은하', '김완선', '박성신', '타케우치', '마리야', '안리', 'anri', '마츠바라', '오오누키', '키쿠치', '80년대', '8090', '레트로', 'retro'] },
+    { id: 'kimkwangseok', words: ['김광석', '포크', '통기타', '이등병', '서른 즈음'] },
+    { id: 'rockballad', words: ['버즈', '윤도현', 'yb', '플라워', '최재훈', 'izi', '임창정', '엠씨더맥스', 'm.c the max', '야다', '더 크로스', '이승철', 'ft아일랜드', '넬', '락발라드', '발라드', '2000년대'] },
+    { id: 'latest', words: ['아이유', 'iu', 'aespa', '뉴진스', 'newjeans', 'day6', 'qwer', '로제', 'rosé', 'rose', '악뮤', '잔나비', '지드래곤', '이무진', '아이브', 'ive', '르세라핌', 'le sserafim', '여자아이들', '최신', '신곡', '트로트', '임영웅', '영탁', '나훈아', '장윤정'] },
+    { id: 'oldpop', words: ['queen', 'beatles', '비틀즈', 'abba', 'eagles', 'billy joel', 'carpenters', '카펜터스', 'stevie wonder', 'bee gees', 'elton john', 'chicago', 'air supply', 'simon', 'old pop', '올드팝', '팝송'] }
+  ];
+
+  // 라디오 실행 상태 (이 브라우저 탭 안에서만)
+  let radioMode = false;         // 지금 '신청곡 후 비슷한 곡 이어 틀기' 모드인지
+  let radioSeq = 0;              // 새 신청곡·해제 때 늦게 도착한 검색 결과를 무시하는 번호
+  let radioLoading = false;      // 비슷한 곡 찾는 중
+  let radioKind = '';            // 'api' | 'preset'
+  let radioName = '';            // 화면에 보여줄 이름 (아티스트 또는 곡명)
+  let radioPresetName = '';      // 폴백 프리셋 이름
+  let radioPool = [];            // 찾아 둔 비슷한 곡 전체 (최대 12곡)
+  let radioQueue = [];           // 이어 틀 순서
+  let waitingForRadio = false;   // 신청곡은 끝났는데 비슷한 곡을 아직 찾는 중
+  const recentVideoIds = [];     // 최근 재생 20곡 (현재 곡·최근 곡 반복 방지)
+
+  function rememberRecent(videoId) {
+    if (!videoId) return;
+    const i = recentVideoIds.indexOf(videoId);
+    if (i >= 0) recentVideoIds.splice(i, 1);
+    recentVideoIds.push(videoId);
+    while (recentVideoIds.length > RADIO_RECENT_MAX) recentVideoIds.shift();
+  }
+
+  function decodeHtmlEntities(s) {
+    return String(s || '')
+      .replace(/&#(\d+);/g, function (m, n) { const c = Number(n); return (c > 31 && c < 65536) ? String.fromCharCode(c) : m; })
+      .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+
+  // ISO8601 재생시간(PT4M31S) → 초
+  function parseIsoDuration(iso) {
+    const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(iso || '');
+    if (!m) return 0;
+    return (Number(m[1]) || 0) * 86400 + (Number(m[2]) || 0) * 3600 + (Number(m[3]) || 0) * 60 + Math.round(Number(m[4]) || 0);
+  }
+
+  // 영문 약어는 단어 경계에서만 (예: 'mr'이 'dream'에 걸리지 않게, 'live'가 'olive'에 걸리지 않게)
+  function radioHasKeyword(text, kw) {
+    const t = String(text || '').toLowerCase();
+    const k = String(kw || '').toLowerCase();
+    if (!k) return false;
+    if (/^[a-z0-9.]+$/.test(k)) {
+      const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp('(?:^|[^a-z0-9])' + esc + '(?:$|[^a-z0-9])', 'i').test(t);
+    }
+    return t.indexOf(k) >= 0;
+  }
+
+  // "최재훈 – 널 보낸 후에" / "Queen - Don't Stop Me Now" → 아티스트와 곡명
+  const RADIO_TITLE_NOISE_RE = /(?:official|mv|m\/v|music\s*video|video|audio|lyric|lyrics|가사|full|ver\.?|version|4k|uhd|hd|remaster(?:ed)?|color|coded|공식|음원|원곡|영상|고화질|자막|한글|번역|라이브|live)/i;
+  function splitArtistTitle(raw) {
+    let s = String(raw || '').replace(/\s+/g, ' ').trim();
+    // (Official Audio), [MV], 【가사】 처럼 부가 설명만 든 괄호는 지운다
+    s = s.replace(/\([^()]*\)|\[[^\[\]]*\]|【[^】]*】/g, function (g) {
+      const inner = g.slice(1, -1).trim();
+      return (inner && RADIO_TITLE_NOISE_RE.test(inner)) ? ' ' : g;
+    }).replace(/\s+/g, ' ').trim();
+    const m = s.match(/^(.+?)\s*(?:–|—|\s-\s|\||:)\s*(.+)$/);
+    if (m) {
+      const a = m[1].trim();
+      const t = m[2].trim();
+      if (a && a.length <= 30 && t) return { artist: a, song: t };
+    }
+    return { artist: '', song: s };
+  }
+
+  function radioSongKey(text) {
+    return String(text || '').toLowerCase()
+      .replace(/\([^()]*\)|\[[^\[\]]*\]|【[^】]*】/g, ' ')
+      .replace(/[^0-9a-z가-힣]+/g, '')
+      .trim();
+  }
+
+  function cleanRadioTitle(raw) {
+    let s = decodeHtmlEntities(raw).replace(/\s+/g, ' ').trim();
+    // 맨 앞의 [ROCK] · [BALLAD] · [ArtTrack] · [MV] 같은 꾸미기 딱지
+    s = s.replace(/^(?:\s*\[[^\[\]]*\])+\s*/, '');
+    // 중간의 (Official Audio) · [MV] · (Lyrics) 같은 부가 설명
+    s = s.replace(/\([^()]*\)|\[[^\[\]]*\]|【[^】]*】/g, function (g) {
+      const inner = g.slice(1, -1).trim();
+      return (inner && RADIO_TITLE_NOISE_RE.test(inner)) ? ' ' : g;
+    });
+    // 끝의 '| 가사' · '| Lyrics' মতো 꼬리
+    s = s.replace(/\s*[|·]\s*(?:가사|lyrics?|lyric\s*video|뮤직비디오|뮤비|m\/v|mv|official\s*(?:video|audio)?|offical\s*video)\s*$/i, '');
+    return s.replace(/\s+/g, ' ').replace(/^[\s\-–—|·•]+/, '').replace(/[\s\-–—|·•]+$/, '').trim();
+  }
+
+  function radioDisplayNameFor(seed) {
+    const p = splitArtistTitle(seed.title || '');
+    const n = p.artist || p.song || seed.title || seed.videoId || '';
+    return n.length > 22 ? n.slice(0, 22) + '…' : n;
+  }
+
+  function radioQueryFor(seed) {
+    const p = splitArtistTitle(seed.title || '');
+    // 아티스트가 있으면 아티스트 이름으로(같은 아티스트의 다른 단곡 = 같은 결),
+    // 없으면 곡명으로 찾는다. (검색은 1회 — 결과가 부족하면 프리셋 폴백)
+    if (p.artist) return p.artist;
+    return p.song || seed.title || '';
+  }
+
+  function radioEnabled() {
+    const s = Store.get();
+    return !(s && s.settings && s.settings.radioAfterRequest === false);
+  }
+
+  function readRadioCache(key) {
+    try {
+      const raw = window.localStorage.getItem(RADIO_CACHE_PREFIX + key);
+      if (!raw) return null;
+      const c = JSON.parse(raw);
+      if (!c || !Array.isArray(c.tracks) || !c.at) return null;
+      if ((Date.now() - c.at) > RADIO_CACHE_TTL) {
+        try { window.localStorage.removeItem(RADIO_CACHE_PREFIX + key); } catch (e) {}
+        return null;
+      }
+      const tracks = c.tracks.filter(function (t) { return t && VID_RE.test(t.videoId) && typeof t.title === 'string'; });
+      if (tracks.length < RADIO_MIN_TRACKS) return null;
+      return { at: c.at, name: c.name || '', tracks: tracks.slice(0, RADIO_MAX_TRACKS) };
+    } catch (e) { return null; }
+  }
+
+  function writeRadioCache(key, value) {
+    try { window.localStorage.setItem(RADIO_CACHE_PREFIX + key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  function radioApiBlocked() {
+    try { return (Number(window.localStorage.getItem(RADIO_BLOCK_KEY)) || 0) > Date.now(); }
+    catch (e) { return false; }
+  }
+  function blockRadioApi() {
+    try { window.localStorage.setItem(RADIO_BLOCK_KEY, String(Date.now() + RADIO_BLOCK_MS)); } catch (e) {}
+  }
+
+  function fetchJsonTimed(url, ms) {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 8000) : null;
+    return fetch(url, ctrl ? { cache: 'no-store', signal: ctrl.signal } : { cache: 'no-store' })
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          let data = null;
+          try { data = JSON.parse(txt); } catch (e) { data = null; }
+          if (!res.ok) {
+            const err = (data && data.error) || {};
+            const reason = (err.errors && err.errors[0] && err.errors[0].reason) || '';
+            const e2 = new Error(err.message || ('HTTP ' + res.status));
+            e2.status = res.status;
+            e2.reason = reason;
+            throw e2;
+          }
+          return data || {};
+        });
+      })
+      .then(function (r) { if (timer) clearTimeout(timer); return r; },
+            function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
+
+  // search.list 1회 + videos.list 1회 — 라디오에서 부르는 API는 이 두 개가 전부다.
+  function searchRadioOnce(query) {
+    const searchUrl = YT_API + 'search?part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true'
+      + '&regionCode=KR&maxResults=' + RADIO_SEARCH_RESULTS
+      + '&q=' + encodeURIComponent(query) + '&key=' + encodeURIComponent(YT_API_KEY);
+    return fetchJsonTimed(searchUrl, 8000).then(function (data) {
+      const found = (data.items || []).filter(function (it) {
+        return it && it.id && it.id.videoId && VID_RE.test(it.id.videoId) && it.snippet;
+      });
+      if (!found.length) return { found: [], byId: {} };
+      const ids = found.map(function (it) { return it.id.videoId; }).join(',');
+      const videosUrl = YT_API + 'videos?part=contentDetails,snippet,status&id=' + encodeURIComponent(ids)
+        + '&key=' + encodeURIComponent(YT_API_KEY);
+      return fetchJsonTimed(videosUrl, 8000).then(function (vd) {
+        const byId = {};
+        (vd.items || []).forEach(function (v) { if (v && v.id) byId[v.id] = v; });
+        return { found: found, byId: byId };
+      });
+    });
+  }
+
+  // 검색 결과 → 임베드 가능한 단곡(60~600초)만 골라 점수순으로 정리
+  function radioFilterCandidates(seed, found, byId) {
+    const sp = splitArtistTitle(seed.title || '');
+    const seedSongKey = radioSongKey(sp.song || seed.title || '');
+    const seedArtistLow = (sp.artist || '').toLowerCase();
+    const seen = {};
+    const out = [];
+
+    found.forEach(function (it, idx) {
+      const vid = it.id.videoId;
+      if (!vid || vid === seed.videoId || seen['v:' + vid]) return;
+      const v = byId[vid] || null;
+      const sn = (v && v.snippet) || it.snippet || {};
+      const status = (v && v.status) || {};
+      // 재생 불가(임베드 금지·비공개) 제외
+      if (v) {
+        if (status.embeddable !== true) return;
+        if (status.privacyStatus && status.privacyStatus !== 'public') return;
+      }
+      // 생방송·예약 방송 제외
+      if ((sn.liveBroadcastContent || it.snippet.liveBroadcastContent || 'none') !== 'none') return;
+      // 쇼츠(60초 미만)·모음집/메들리(10분 초과) 제외
+      const duration = v ? parseIsoDuration(v.contentDetails && v.contentDetails.duration) : 0;
+      if (duration && (duration < RADIO_MIN_DURATION || duration > RADIO_MAX_DURATION)) return;
+
+      const rawTitle = decodeHtmlEntities(sn.title || '').replace(/\s+/g, ' ').trim();
+      if (!rawTitle) return;
+      for (let i = 0; i < RADIO_NOISE_WORDS.length; i++) {
+        if (radioHasKeyword(rawTitle, RADIO_NOISE_WORDS[i])) return;
+      }
+      const channel = sn.channelTitle || '';
+      const isTopic = /\s*-\s*Topic\s*$/i.test(channel);
+      const artist = isTopic ? channel.replace(/\s*-\s*Topic\s*$/i, '').trim() : channel.trim();
+      const cleaned = cleanRadioTitle(rawTitle) || rawTitle;
+      // 곱명만 때어 '같은 곱'을 가리기 (아티스트·꾸미기 꼬리말은 빼고)
+      const dp = splitArtistTitle(cleaned);
+      const songKey = radioSongKey(dp.artist ? dp.song : cleaned);
+      // 신청곡과 같은 곱(다른 업로드·라이브·커버·리메이크)은 뺀다
+      if (songKey && seedSongKey && seedSongKey.length >= 2 &&
+          (songKey === seedSongKey || songKey.indexOf(seedSongKey) >= 0 || seedSongKey.indexOf(songKey) >= 0)) return;
+      if (seen['v:' + vid]) return;
+      seen['v:' + vid] = true;
+
+      let score = 0;
+      if (isTopic) score += 50;
+      for (let i = 0; i < RADIO_OFFICIAL_CHANNELS.length; i++) {
+        if (radioHasKeyword(channel, RADIO_OFFICIAL_CHANNELS[i])) { score += 18; break; }
+      }
+      const artistLow = artist.toLowerCase();
+      if (seedArtistLow && artistLow && (artistLow.indexOf(seedArtistLow) >= 0 || seedArtistLow.indexOf(artistLow) >= 0)) score += 20;
+      if (seedArtistLow && rawTitle.toLowerCase().indexOf(seedArtistLow) >= 0) score += 12;
+      for (let i = 0; i < RADIO_LIVE_WORDS.length; i++) {
+        if (radioHasKeyword(rawTitle, RADIO_LIVE_WORDS[i])) { score -= 25; break; }
+      }
+
+      const title = (isTopic && artist && cleaned.toLowerCase().indexOf(artistLow) < 0)
+        ? (artist + ' – ' + cleaned) : cleaned;
+      out.push({ videoId: vid, title: title, channel: channel, isTopic: isTopic, duration: duration, score: score, rank: idx, songKey: songKey });
+    });
+
+    out.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.rank - b.rank;
+    });
+    // 점수 높은 순으로 정리하면서 같은 곱(다른 업로드·라이브 버전)은 제일 높은 한 곱만 남긴다
+    const usedSongs = {};
+    const picked = [];
+    for (let i = 0; i < out.length; i++) {
+      const c = out[i];
+      if (c.songKey && usedSongs[c.songKey]) continue;
+      if (c.songKey) usedSongs[c.songKey] = true;
+      picked.push({ videoId: c.videoId, title: c.title });
+      if (picked.length >= RADIO_MAX_TRACKS) break;
+    }
+    return picked;
+  }
+
+  // 신청곡과 가장 가까운 내장 프리셋 고르기 (쿼터 소진·API 실패·결과 부족 시 폴백)
+  function pickFallbackPreset(seed) {
+    const text = (String(seed.title || '') + ' ' + String(seed.by || '')).toLowerCase();
+    let best = null, bestScore = 0;
+    PRESETS.forEach(function (p) {
+      let score = 0;
+      p.songs.forEach(function (sg) {
+        const parts = splitArtistTitle(sg.title);
+        const a = (parts.artist || '').toLowerCase();
+        if (a.length >= 2 && text.indexOf(a) >= 0) score += 40;
+        const t = (parts.song || '').toLowerCase();
+        if (t.length >= 3 && text.indexOf(t) >= 0) score += 35;
+      });
+      for (let i = 0; i < RADIO_PRESET_HINTS.length; i++) {
+        if (RADIO_PRESET_HINTS[i].id !== p.id) continue;
+        RADIO_PRESET_HINTS[i].words.forEach(function (w) {
+          if (text.indexOf(w) >= 0) score += 18;
+        });
+      }
+      if (score > bestScore) { bestScore = score; best = p; }
+    });
+    if (best) return best;
+    return findPreset((Store.get().presetId) || '') || PRESETS[0];
+  }
+
+  function radioTracksFromPreset(p, seed) {
+    const ex = radioExcluded();
+    ex[seed.videoId] = true;
+    let list = p.songs.filter(function (sg) { return !ex[sg.videoId]; }).map(function (sg) {
+      return { videoId: sg.videoId, title: sg.title };
+    });
+    if (list.length < RADIO_MIN_TRACKS) {
+      list = p.songs.filter(function (sg) { return sg.videoId !== seed.videoId; }).map(function (sg) {
+        return { videoId: sg.videoId, title: sg.title };
+      });
+    }
+    shuffleArr(list);
+    return list.slice(0, RADIO_MAX_TRACKS);
+  }
+
+  function lookupRadioFor(seed) {
+    const parsed = splitArtistTitle(seed.title || '');
+    const baseKey = parsed.artist ? ('a:' + parsed.artist) : ('t:' + (parsed.song || seed.title || seed.videoId));
+    const cacheKey = baseKey.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 80);
+
+    const cached = readRadioCache(cacheKey);
+    if (cached) {
+      return Promise.resolve({ kind: 'api', cached: true, name: cached.name || radioDisplayNameFor(seed), tracks: cached.tracks });
+    }
+    if (radioApiBlocked()) return Promise.resolve({ kind: 'preset', preset: pickFallbackPreset(seed) });
+
+    return searchRadioOnce(radioQueryFor(seed)).then(function (r) {
+      const tracks = radioFilterCandidates(seed, r.found, r.byId);
+      if (tracks.length >= RADIO_MIN_TRACKS) {
+        const nm = radioDisplayNameFor(seed);
+        writeRadioCache(cacheKey, { at: Date.now(), name: nm, tracks: tracks });
+        return { kind: 'api', cached: false, name: nm, tracks: tracks };
+      }
+      return { kind: 'preset', preset: pickFallbackPreset(seed) };
+    }).catch(function (err) {
+      const reason = (err && err.reason) || '';
+      const status = err && err.status;
+      // 한도 초과·키 거부 등 API가 막히면 30분간은 다시 부르지 않는다 (쿼터 보호)
+      if (/quota|dailyLimit|rateLimit/i.test(reason) || status === 429 || status === 403) blockRadioApi();
+      log('📻 비슷한 곡 검색 실패: ' + ((err && err.message) || err));
+      return { kind: 'preset', preset: pickFallbackPreset(seed) };
+    });
+  }
+
+  function shuffleArr(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function radioExcluded() {
+    const ex = {};
+    recentVideoIds.forEach(function (id) { ex[id] = true; });
+    if (current) ex[current.videoId] = true;
+    const q = (Store.get() && Store.get().queue) || [];
+    q.forEach(function (it) { ex[it.videoId] = true; });
+    return ex;
+  }
+
+  function refillRadioQueue() {
+    const ex = radioExcluded();
+    let list = radioPool.filter(function (t) { return !ex[t.videoId]; });
+    if (!list.length) {
+      list = radioPool.filter(function (t) { return !current || t.videoId !== current.videoId; });
+    }
+    if (!list.length) list = radioPool.slice();
+    shuffleArr(list);
+    radioQueue = list.map(function (t) {
+      return { id: 'r_' + t.videoId, videoId: t.videoId, title: t.title || '', by: '', at: 0 };
+    });
+  }
+
+  function nextRadioTrack() {
+    if (!radioQueue.length) refillRadioQueue();
+    return radioQueue.shift() || null;
+  }
+
+  // 신청곡이 시작될 때 호출 — 그 곡 기준으로 비슷한 곡을 찾아 라디오 모드를 켠다
+  function beginRadioFor(seed) {
+    radioSeq++;
+    const mySeq = radioSeq;
+    radioMode = true;
+    radioLoading = true;
+    radioKind = '';
+    radioName = radioDisplayNameFor(seed);
+    radioPresetName = '';
+    radioPool = [];
+    radioQueue = [];
+    waitingForRadio = false;
+    rememberRecent(seed.videoId);
+    log('📻 "' + (seed.title || seed.videoId) + '" 후 비슷한 곡 찾는 중…');
+
+    return lookupRadioFor(seed).then(function (res) {
+      if (mySeq !== radioSeq || !radioMode) return;
+      radioLoading = false;
+      if (res && res.kind === 'api' && res.tracks && res.tracks.length >= RADIO_MIN_TRACKS) {
+        radioKind = 'api';
+        radioName = res.name || radioName;
+        radioPresetName = '';
+        radioPool = res.tracks.slice(0, RADIO_MAX_TRACKS);
+        log('📻 "' + radioName + '" 비슷한 곡 ' + radioPool.length + '곡 준비' + (res.cached ? ' (24시간 캐시 · API 호출 없음)' : ''));
+        setNotice('📻 "' + radioName + '" 비슷한 곡 ' + radioPool.length + '곡을 준비했어요. 이 곡이 끝나면 이어서 틀어요. 방향이 다르면 위의 분위기 칩을 누르세요.', '');
+      } else {
+        const p = (res && res.preset) || pickFallbackPreset(seed);
+        radioKind = 'preset';
+        radioPresetName = p.name;
+        radioPool = radioTracksFromPreset(p, seed);
+        log('📻 비슷한 곡 검색 대신 「' + p.name + '」 분위기 ' + radioPool.length + '곡으로 이어가기');
+        setNotice('📻 "' + radioName + '" 비슷한 곡을 찾지 못해 「' + p.name + '」 분위기(' + radioPool.length + '곡)로 이어서 틀어요. 방향이 다르면 위의 분위기 칩을 누르세요.', '');
+      }
+      refillRadioQueue();
+      render();
+      if (waitingForRadio && !userPaused && playerReady && player) {
+        waitingForRadio = false;
+        playNext('비슷한 곡 준비 완료');
+      }
+    });
+  }
+
+  // 라디오 모드 해제 — 다음 곡부터 원래 분위기(프리셋)로 돌아간다
+  function exitRadio(reason) {
+    radioSeq++;
+    const wasActive = radioMode;
+    radioMode = false;
+    radioLoading = false;
+    radioKind = '';
+    radioName = '';
+    radioPresetName = '';
+    radioPool = [];
+    radioQueue = [];
+    waitingForRadio = false;
+    if (wasActive) log('📻 비슷한 곡 이어 틀기 해제' + (reason ? ' · ' + reason : ''));
+    render();
+  }
+
+  function radioStatusText() {
+    if (!radioMode) return '';
+    if (radioLoading && !radioPool.length) return '📻 ' + (radioName || '신청곡') + ' 비슷한 곡을 찾는 중…';
+    if (radioKind === 'preset') {
+      return '📻 ' + radioName + ' 비슷한 곡 이어 트는 중 · 「' + radioPresetName + '」 분위기로 이어가기 · 남은 ' + radioQueue.length + '곡';
+    }
+    return '📻 ' + radioName + ' 비슷한 곡 이어 트는 중 · 남은 ' + radioQueue.length + '곡';
+  }
+
+  function radioNowText() {
+    if (!radioMode) return '';
+    if (radioLoading && !radioPool.length) return '📻 ' + (radioName || '신청곡') + ' 비슷한 곡을 찾는 중…';
+    if (radioKind === 'preset') return '📻 ' + radioName + ' 비슷한 곡 이어 트는 중 · 「' + radioPresetName + '」 분위기로 이어가기';
+    return '📻 ' + radioName + ' 비슷한 곡 이어 트는 중';
+  }
+
+  /* =====================================================================
    * 4. 재생 상태
    * ===================================================================== */
   let player = null;
@@ -1379,7 +1904,7 @@
     const s = Store.get();
 
     // 기본곡밖에 없는데 연속으로 한 바퀴 넘게 실패하면 잠시 쉬었다 재시도 (무한 루프 방지)
-    if (s.queue.length === 0) {
+    if (s.queue.length === 0 && !radioMode) {
       const plLen = s.defaultPlaylist.length;
       if (plLen === 0) {
         stopWithNotice('재생할 곡이 없어요. 기본 플레이리스트에 곡을 추가해 주세요.', 'warn');
@@ -1404,7 +1929,21 @@
     if (s.queue.length > 0) {
       pick = s.queue[0];
       source = 'queue';
-    } else {
+    } else if (radioMode) {
+      // 📻 신청곡은 끝났는데 비슷한 곡을 아직 찾는 중이면, 찾을 때까지 기다렸다 이어서 튼다
+      if (radioLoading && !radioPool.length) {
+        waitingForRadio = true;
+        setNotice('📻 신청곡이 끝나 비슷한 곡을 준비하고 있어요… 잠시만요.', '');
+        render();
+        return;
+      }
+      if (consecutiveErrors >= 6) exitRadio('연속 재생 실패');
+    }
+    if (!pick && radioMode && radioPool.length) {
+      const rt = nextRadioTrack();
+      if (rt) { pick = rt; source = 'radio'; }
+    }
+    if (!pick) {
       pick = pickDefault(s);
       source = 'default';
       if (!pick) {
@@ -1422,6 +1961,7 @@
     if (!pick) return;
     current = { videoId: pick.videoId, title: pick.title || '', by: pick.by || '', source: source };
     if (source === 'default') lastDefaultVideoId = pick.videoId;
+    if (source === 'queue' || source === 'radio' || source === 'birthday') rememberRecent(pick.videoId);
 
     const nowPlaying = {
       id: pick.id || ('p_' + pick.videoId),
@@ -1440,8 +1980,13 @@
       d.nowPlaying = nowPlaying;
     });
 
-    const tag = source === 'queue' ? '신청곡 재생: ' : (source === 'birthday' ? '🎂 생일축하 재생: ' : '기본곡 재생: ');
+    const tag = source === 'queue' ? '신청곡 재생: ' : (source === 'birthday' ? '🎂 생일축하 재생: ' : (source === 'radio' ? '📻 비슷한 곡: ' : '기본곡 재생: '));
     log(tag + (pick.title || pick.videoId) + ' · ' + reason);
+    // 📻 손님 신청곡이면 그 곡 기준으로 비슷한 곡을 찾아 둔다 (토글이 켜져 있을 때만)
+    if (source === 'queue') {
+      if (radioEnabled()) beginRadioFor(pick);
+      else if (radioMode) exitRadio('토글 꺼짐');
+    }
     loadVideo(pick.videoId);
   }
 
@@ -1452,6 +1997,7 @@
     if (!p) return;
     const items = presetItems(p);
     const hadQueue = Store.get().queue.length;
+    exitRadio('분위기 전환 · ' + p.name);
     userPaused = false;
     birthdayMode = false;
     clearTimeout(retryTimer); retryTimer = null;
@@ -1513,6 +2059,7 @@
 
   // 완전 정지 — 어떤 상태에서도 확실히 끊고 대기 상태로 되돌린다.
   function fullStop(reason) {
+    exitRadio('완전 정지');
     userPaused = true;
     birthdayMode = false;
     clearWatchdog();
@@ -1587,8 +2134,9 @@
     if (current) {
       const isQ = current.source === 'queue';
       const isB = current.source === 'birthday';
-      badge.textContent = isQ ? '손님 신청곡' : (isB ? '🎂 생일축하' : '매장 기본곡');
-      badge.className = 'badge' + (isQ || isB ? ' amber' : '');
+      const isR = current.source === 'radio';
+      badge.textContent = isQ ? '손님 신청곡' : (isB ? '🎂 생일축하' : (isR ? '📻 비슷한 곡' : '매장 기본곡'));
+      badge.className = 'badge' + (isQ || isB || isR ? ' amber' : '');
       $('nowTitle').textContent = current.title || '제목 미입력 (유튜브 영상)';
       const bits = [];
       if (current.by) bits.push(current.by);
@@ -1621,6 +2169,9 @@
     // 분위기 프리셋 칩 · 생일축하 버튼 상태
     renderMoodUi(s);
 
+    // 📻 라디오(신청곡 후 비슷한 곡 이어 틀기) 상태
+    renderRadioUi(s);
+
     // QR 주소 칸
     const qrInput = $('qrUrlInput');
     if (document.activeElement !== qrInput) qrInput.value = s.settings.qrUrl || '';
@@ -1652,6 +2203,31 @@
     if (bd) {
       bd.classList.toggle('on', birthdayMode);
       bd.setAttribute('aria-pressed', birthdayMode ? 'true' : 'false');
+    }
+  }
+
+  function renderRadioUi(s) {
+    const on = !(s && s.settings && s.settings.radioAfterRequest === false);
+    const tb = $('radioToggleBtn');
+    if (tb) {
+      tb.classList.toggle('on', on);
+      tb.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const ts = $('radioToggleState');
+      if (ts) ts.textContent = on ? '켜짐' : '꺼짐';
+    }
+    const active = radioMode;
+    const st = $('radioStatus');
+    if (st) {
+      st.hidden = !active;
+      const stText = $('radioStatusText');
+      if (stText) stText.textContent = active ? radioStatusText() : '';
+    }
+    const rn = $('radioNow');
+    if (rn) {
+      const show = active;
+      rn.hidden = !show;
+      const rnText = $('radioNowText');
+      if (rnText) rnText.textContent = show ? radioNowText() : '';
     }
   }
 
@@ -1939,6 +2515,7 @@
     $('backBtn').addEventListener('click', function () {
       const n = Store.get().queue.length;
       if (n > 0 && !window.confirm('대기 중인 신청곡 ' + n + '곡을 비우고 기본 플레이리스트로 돌아갈까요?')) return;
+      exitRadio('기본 플레이리스트 복귀');
       Store.update(function (d) { d.queue = []; }).then(function () {
         lastDefaultVideoId = null;
         shuffleBag = [];
@@ -1987,6 +2564,42 @@
     $('birthdayBtn').addEventListener('click', function () {
       playBirthdayNow();
     });
+
+    // 📻 신청곡 후 비슷한 곡 이어 틀기 ON/OFF 토글
+    $('radioToggleBtn').addEventListener('click', function () {
+      const on = radioEnabled();
+      Store.update(function (d) {
+        d.settings = d.settings || {};
+        d.settings.radioAfterRequest = !on;
+      }).then(function () {
+        log('📻 신청곡 후 비슷한 곡 이어 틀기 ' + (!on ? '켜짐' : '꺼짐'));
+        if (!on) {
+          setNotice('📻 신청곡 후 비슷한 곡 이어 틀기를 켰어요. 손님 신청곡이 나오면 그 곡과 비슷한 곡을 이어서 틀어요.', '');
+          // 지금 신청곡이 재생 중이었다면 그 곡부터 바로 적용
+          if (current && current.source === 'queue' && !radioMode) {
+            beginRadioFor({ id: current.id || ('q_' + current.videoId), videoId: current.videoId, title: current.title, by: current.by });
+          }
+        } else {
+          exitRadio('토글 끔');
+          setNotice('📻 신청곡 후 비슷한 곡 이어 틀기를 껐어요. 신청곡이 끝나면 원래 분위기로 돌아가요.', '');
+        }
+        render();
+      });
+    });
+
+    // ↩ 원래 분위기로 복귀 — 라디오를 끄고 원래 프리셋으로 돌아간다
+    function onRadioBackClick() {
+      const wasRadioSource = !!(current && current.source === 'radio');
+      const wasWaiting = waitingForRadio;
+      exitRadio('사장님 · 원래 분위기로 복귀');
+      if (playerReady && player && (wasRadioSource || wasWaiting)) {
+        playNext('라디오 해제 · 원래 분위기로 복귀');
+      }
+      setNotice('📻 비슷한 곡 이어 틀기를 해제했어요. 원래 분위기로 돌아갑니다.', '');
+      render();
+    }
+    $('radioBackBtn').addEventListener('click', onRadioBackClick);
+    $('radioNowBackBtn').addEventListener('click', onRadioBackClick);
 
     // 대기열 조작 (↑ ↓ ✕)
     $('queueList').addEventListener('click', function (ev) {

@@ -5,7 +5,7 @@
 | 파일 | 역할 | 여는 쪽 |
 |---|---|---|
 | `guest.html` | 손님용 신청 페이지 (모바일 세로 우선). **노래 제목 검색(원곡 우선 정렬)** → 결과 카드 탭으로 대기열에 추가. 유튜브 링크 직접 신청은 접이식 보조 수단. 정지·삭제·건너뛰기 버튼 없음 | 손님 폰 (QR) |
-| `player.html` | 매장 플레이어 + 사장님 컨트롤 (재생/일시정지, 다음 곡, 대기열 관리, **분위기 프리셋 6종 즉시 전환**, **🎂 생일축하 즉시 틀기**, 기본곡 관리, 오후 5시 시작, 화면 꺼짐 방지, QR) | 매장 갤럭시 `Brave` / PC |
+| `player.html` | 매장 플레이어 + 사장님 컨트롤 (재생/일시정지, 다음 곡, 대기열 관리, **분위기 프리셋 6종 즉시 전환**, **📻 신청곡 후 비슷한 곡 이어 틀기**, **🎂 생일축하 즉시 틀기**, 기본곡 관리, 오후 5시 시작, 화면 꺼짐 방지, QR) | 매장 갤럭시 `Brave` / PC |
 | `index.html` | 첫 화면 — 매장 플레이어 / 손님 신청곡으로 가는 링크 두 개 | 아무 주소나 열었을 때 |
 | `sw.js` · `manifest.json` · 아이콘 2종 | PWA(홈 화면 설치)용. Service Worker는 같은 출처의 주크박스 파일만 다루고 **외부 요청(Firebase·Google API 등)은 그대로 통과**시킴 | — |
 | `assets/logo-full.png` · `assets/logo-fish.png` | 브랜드 로고(상단 간판) · 노가리 심볼(푸터/브랜드 줄) — 표시 크기의 2~3배로 리사이즈·최적화한 PNG (원본 `nogari-poster/logo_transparent_color.png`, `brand-mockups/assets/logo-fish.png`) | — |
@@ -196,6 +196,25 @@ python -m http.server 8080
 - **기존 기본 목록 자동 이전**: 저장된 목록이 손대지 않은 옛 이문세 15곡(`plVer: 2`)이나 예시 8곡(`plVer: 1`) 그대로면 새 **이문세 프리셋 25곡 · 셔플**로 자동 교체됩니다. 직접 편집한 목록은 그대로 둡니다.
 - 임베드 허용 여부는 유튜브가 언제든 바꿀 수 있어, **매장에서 한 번씩 직접 재생해 보고** 안 되는 곡은 ✕로 빼면 됩니다. (재생 불가 곡은 자동으로 건너뛰고 `최근 상태` 로그에 남습니다)
 
+### 📻 신청곡 후 비슷한 곡 이어 틀기 (라디오, 2026-12-31 추가)
+
+손님이 신청한 곡이 끝난 뒤 그 곡과 **비슷한 결의 단곡**을 자동으로 이어 트는 기능입니다. `분위기 바로 바꾸기` 카드 맨 위에 **`📻 신청곡 후 비슷한 곡 이어 틀기`** 토글(기본 **켜짐**)이 있고, 켜져 있으면:
+
+1. 손님 신청곡(`source: 'queue'`)이 시작되는 순간, 제목에서 **아티스트·곡명**을 읽고 비슷한 곡을 찾아 둡니다(아티스트가 있으면 아티스트 이름으로 검색, 없으면 곡명으로 검색).
+2. `지금 재생 중` 카드와 `분위기 바로 바꾸기` 카드에 **`📻 ○○○ 비슷한 곡 이어 트는 중 · 남은 N곡`** 상태 줄과 **`↩ 원래 분위기로 복귀`** 버튼이 나타납니다.
+3. 신청곡이 끝나면 찾아 둔 **비슷한 곡 8~12곡**이 셔플로 이어서 나옵니다(현재 곡·최근 재생 20곡·대기 중 신청곡은 제외). 다른 손님 신청곡이 대기열에 있으면 **신청곡이 먼저** 나오고, 그 곡이 새 기준이 됩니다.
+4. **방향이 틀리면** 분위기 프리셋 칩 6종 중 하나를 누르거나 `↩ 원래 분위기로 복귀`를 누르면 즉시 라디오가 해제되고 원래 분위기로 돌아갑니다.
+5. **`🎂 생일축하 즉시 틀기`** 뒤에는 원래 모드(라디오 또는 프리셋)로 복귀합니다. (`■ 완전 정지`·`↩ 기본 플레이리스트 복귀`는 라디오도 함께 해제)
+6. 토글을 끄면 신청곡 뒤에 라디오 없이 원래 분위기로 바로 돌아갑니다. 토글 값은 상태(`settings.radioAfterRequest`)에 저장돼 기기 간에 동기화됩니다.
+
+**쿼터 보호(하루 검색 100회 한도)**
+
+- **1순위 — 24시간 캐시**: 같은 아티스트(또는 곡명)로 찾은 목록은 `localStorage`(`nogari_radio_v1:a:아티스트` / `t:곡명`)에 24시간 보관 → 같은 가수 곡을 또 신청받으면 **API를 0회** 부릅니다.
+- **캐시miss 시 딱 1회**: `search.list`(`part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true&regionCode=KR&maxResults=15`, 100유닛) + `videos.list`(1유닛)만 호출합니다. 결과는 `embeddable === true` · 공개 · 생방송 아님 · 재생시간 60~600초 · 모음/메들리/노래방/MR/커버/리메이크/쇼츠 제외 · 신청곡과 같은 곡 제외 · 같은 곡 중복 업로드는 점수 높은 한 곡만 → 점수순 상위 **최대 12곡**.
+- **2순위 — 프리셋 폴백**: API 실패·한도 초과·후보 3곡 미만이면 내장 프리셋 6종(137곡) 중 신청곡과 가장 가까운 프리셋을 골라 그 곡들로 이어 틉니다(예: `최재훈 – 널 보낸 후에` → `2000 락발라드`). 상태 줄에 `「2000 락발라드」 분위기로 이어가기`처럼 표시됩니다.
+- **한도 초과·키 거부(403/429)** 를 한 번 받으면 `localStorage`(`nogari_radio_api_block_v1`)로 **30분간 API를 다시 부르지 않고** 곧바로 프리셋 폴백으로 갑니다.
+- 검색 실패는 조용히 로그(`최근 상태`)에 남기고 재생은 끊기지 않습니다.
+
 ### 기본 플레이리스트 관리
 
 - 처음 들어 있는 목록은 **이문세 프리셋 25곡**(이문세 대표곡 15곡 + 그대와 영원히 · 그녀의 웃음소리뿐 · 슬픈 사랑의 노래 · 사랑은 늘 도망가 · 내 사랑 '심수봉' · 오래된 사진처럼 · 오래된 이야기 · 사랑의 꽃 · 바보스럽게 · 슬픔도 지나고 나면)입니다.
@@ -218,60 +237,33 @@ python -m http.server 8080
 {
   v: 1, plVer: 3, presetId: 'leemunsae', rev: 12, updatedAt: 1767...,
   queue: [ { id, videoId, title, by, at } ],      // 손님 신청 대기열 (신청 순서)
-  nowPlaying: { id, videoId, title, by, source: 'queue'|'default'|'birthday', startedAt } | null,
+  nowPlaying: { id, videoId, title, by, source: 'queue'|'default'|'radio'|'birthday', startedAt } | null,
   defaultPlaylist: [ { id, videoId, title, by, at } ],
-  settings: { shuffleDefault: false, qrUrl: 'https://…/guest.html' }
+  settings: { shuffleDefault: false, qrUrl: 'https://…/guest.html', radioAfterRequest: true }
 }
 ```
+
+- `radioMode`·비슷한 곡 목록(`radioPool`/`radioQueue`)은 Firebase 상태가 아니라 **플레이어 탭 안의 실행 상태**입니다. (새로고침하면 라디오는 초기화되고, 신청곡이 다시 나오면 새로 찾음)
+- `settings.radioAfterRequest`: 📻 신청곡 후 비슷한 곡 이어 틀기 토글(값이 없으면 기본 켜짐).
 
 - `guest.html` 은 `queue` 에만 추가합니다. `player.html` 이 곡을 꺼내 재생하며 `nowPlaying` 을 갱신합니다. `guest.html` 의 `normalize` 도 `presetId`·`source: 'birthday'` 를 그대로 보존하므로, 손님이 신청해도 분위기 프리셋 표시는 유지됩니다.
 - `presetId`: 지금 적용된 분위기 프리셋 id(`leemunsae`·`citypop`·`oldpop`·`kimkwangseok`·`rockballad`·`latest`). 빈 문자열이면 ‘직접 편집한 목록’.
 - 두 파일의 `DEFAULT_PLAYLIST` 상수는 **첫 실행 때만** 쓰입니다. (이후엔 상태에 저장된 목록이 기준) 목록을 통째로 바꿀 때는 `DEFAULT_PLAYLIST_VERSION`을 올리면, 옛 기본 목록을 그대로 둔 브라우저만 자동으로 새 목록으로 바뀝니다.
 - 저장 위치: Firebase `/jukebox`(진짜 상태) + 각 기기의 `localStorage` `nogari_jukebox_state_v1`(오프라인 폴백·같은 브라우저 탭 동기화). 두 파일의 키·경로·채널(`nogari-jukebox`)은 서로 같아야 합니다.
 
-### 구조와 확장 — "비슷한 노래" 자동 연결 (아이디어 메모)
+### "비슷한 노래" 자동 연결 — 구현 방식
 
-YouTube IFrame API 자체에는 추천 기능이 없습니다. 그래서 **Last.fm 으로 비슷한 곡 이름을 얻고 → YouTube Data API로 그 곡의 영상 ID를 찾아 대기열에 자동으로 넣는** 방식이 현실적입니다. (아직 구현하지 않음. 아래 `YT_DATA_KEY` 자리에는 위 `YT_API_KEY`를 쓰면 됩니다.)
+YouTube IFrame API 자체에는 추천 기능이 없어, **플레이어가 신청곡 제목에서 아티스트·곡명을 읽어 → YouTube Data API로 비슷한 단곡을 한 번 찾고 → `radioQueue`로 이어 트는** 방식으로 구현했습니다(위 `📻 신청곡 후 비슷한 곡 이어 틀기` 참고). 신청곡 하나당 검색은 캐시miss일 때 최대 `search.list` 1회 + `videos.list` 1회입니다.
 
-```js
-const LASTFM_KEY = '<Last.fm API 키>';        // https://www.last.fm/api  (무료)
-const YT_DATA_KEY = '<YouTube Data API 키>';   // 위 ②의 키
-
-async function prefetchSimilar(pick) {
-  if (pick.by === '비슷한 곡') return;               // 자동 추천이 꼬리물지 않게 한 번만
-  const m = (pick.title || '').split(/\s[-–—]\s/);
-  if (m.length < 2) return;                           // 아티스트 구분이 안 되면 건너뜀
-  const [artist, track] = [m[0].trim(), m.slice(1).join(' - ').trim()];
-
-  const lf = await (await fetch('https://ws.audioscrobbler.com/2.0/?method=track.getsimilar'
-    + '&artist=' + encodeURIComponent(artist) + '&track=' + encodeURIComponent(track)
-    + '&limit=10&format=json&api_key=' + LASTFM_KEY)).json();
-  const cands = (lf.similartracks && lf.similartracks.track) || [];
-  const s = Store.get();
-
-  for (const c of cands) {                            // 유사도 높은 순
-    if (Number(c.match) < 0.5) break;
-    if ([...s.defaultPlaylist, ...s.queue].some(x => x.title.indexOf(c.name) >= 0)) continue;
-    const q = c.artist.name + ' ' + c.name + ' official';
-    const yt = await (await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video'
-      + '&videoCategoryId=10&maxResults=1&q=' + encodeURIComponent(q) + '&key=' + YT_DATA_KEY)).json();
-    const vid = yt.items && yt.items[0] && yt.items[0].id && yt.items[0].id.videoId;
-    if (!vid) continue;
-    Store.update(function (d) {
-      d.queue.push({ id: 'sim_' + Date.now().toString(36), videoId: vid,
-        title: c.artist.name + ' – ' + c.name, by: '비슷한 곡', at: Date.now() });
-    });
-    return;                                           // 신청곡 하나당 비슷한 곡 하나만
-  }
-}
-```
+> 더 나은 유사도가 필요하면 — Last.fm `track.getsimilar`(무료 키)로 아티스트·곡명 기반 유사곡 이름을 먼저 얻고, 그 곡들을 YouTube에서 찾는 2단계 방식으로 바꿀 수 있습니다. (아직 미구현 · 현재는 아티스트 검색 + 내장 프리셋 폴백)
 
 ---
 
 ## 7. 알려진 제한 사항
 
 - **검색 API 키는 브라우저 코드에 그대로 보입니다.** Google Cloud에서 HTTP 리퍼러 제한(`https://raonface-boop.github.io/*`)과 YouTube Data API v3 전용 설정이 걸려 있어 다른 주소에서는 쓸 수 없습니다. 더 안전하게 하려면 Firebase Cloud Functions 프록시를 두고 키를 서버에만 둡니다.
-- **YouTube Data API 쿼터**는 하루 10,000유닛(검색 약 100회). 같은 검색어는 10분 캐시로 아껴 쓰지만 손님이 많으면 하루 중에 한도가 찰 수 있고, 그때는 링크 직접 신청으로 안내가 바뀝니다.
+- **YouTube Data API 쿼터**는 하루 10,000유닛(검색 약 100회). `guest.html` 검색은 같은 검색어 10분 캐시, `player.html` 라디오는 24시간 캐시 + 신청곡당 1회 검색 + 실패 시 30분 차단·프리셋 폴백으로 아껴 쓰지만, 손님이 많은 날에는 한도가 찰 수 있습니다. 한도가 차면 손님 검색은 링크 직접 신청으로 안내되고, 라디오는 프리셋 폴백으로 계속 재생됩니다.
+- **라디오 유사곡은 규칙 기반**입니다. 아티스트가 같거나 비슷한 결의 단곡을 고르지만 "비슷한 곡"의 완벽한 의미는 아니고, 채널이 올린 해설·라이브 영상이 섞일 수 있습니다. 방향이 다르면 분위기 칩이나 `↩ 원래 분위기로 복귀`로 바로 바꾸면 됩니다.
 - **Firebase 테스트 모드 규칙은 2027-01-30에 만료**됩니다. 위 4장의 규칙으로 미리 교체하세요.
 - **Firebase 주소를 아는 사람이면 상태를 고칠 수 있는 테스트 모드**입니다. 매출·개인정보는 없지만, 나중에 Anonymous Auth + App Check로 좁히는 것을 권장합니다.
 - **유튜브 재생에는 인터넷이 필요**하고, 임베드가 막힌 영상(일부 공식 MV·저작권 설정)은 재생할 수 없습니다 → `onError`(101/150 등) 또는 40초 무응답 시 자동 건너뛰고 다음 곡으로 넘어갑니다. 프리셋 6종 137곡·생일곡 3곡은 2026-12-31 YouTube Data API v3 `videos.list` 로 `status.embeddable === true`·공개·단곡(60~600초)을 확인한 영상이지만, 임베드 허용 여부는 유튜브가 언제든 바꿀 수 있어 **매장에서 한 번씩 직접 재생해 보고 안 되는 곡은 빼야 합니다.**
@@ -301,5 +293,5 @@ async function prefetchSimilar(pick) {
 - **하단 푸터**(세 페이지 공통): `assets/logo-fish.png` + `매일 17:00 - 02:00 · @west__nohgali`.
 - **매장 플레이어**: 상단 바는 노가리 심볼 + `서부시장 노가리집 · 주크박스` + 상태 알약(재생 중 = 옐로), 분위기 칩은 흰 바탕/블루 테두리, **선택된 칩은 로열 블루 바탕 + 크림 글씨 + 옐로 곡 수**, `🎂 생일축하 즉시 틀기`는 옐로 틴트 바탕(재생 중엔 로열 블루 바탕), 활성 컨트롤(셔플 켜짐·화면 꺼짐 방지 켜짐)은 옐로 바탕, `■ 완전 정지`는 레드 외곽선.
 - `manifest.json`: `theme_color: "#1d4ed8"`, `background_color: "#fbf7ee"` / `<meta name="theme-color">`도 세 페이지 모두 `#1d4ed8`.
-- `sw.js`: 캐시 `nogari-jukebox-v2`로 올리고 `CORE_ASSETS`에 `assets/logo-full.png` · `assets/logo-fish.png` 추가 (외부 출처 통과 규칙은 그대로).
+- `sw.js`: 캐시를 `nogari-jukebox-v3`로 올렸습니다(라디오 UI 반영). 외부 출처 통과 규칙은 그대로.
 - 기능(Firebase 실시간 동기화, 원곡 우선 검색, 링크 직접 신청 접이식, 분위기 프리셋 6종 137곡, 생일축하 즉시 틀기, 완전 정지, `userPaused`, 오후 5시 시작, Wake Lock, QR 만들기)은 로직 변경 없이 그대로입니다. `guest.html`의 「지금 나오는 노래」 카드만 재생 상태에 따라 `재생 중 / 대기 중` 표시가 바뀌도록 추가했습니다.
