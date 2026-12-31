@@ -8,6 +8,7 @@
 | `player.html` | 매장 플레이어 + 사장님 컨트롤 (재생/일시정지, 다음 곡, 대기열 관리, **분위기 프리셋 6종 즉시 전환**, **🎂 생일축하 즉시 틀기**, 기본곡 관리, 오후 5시 시작, 화면 꺼짐 방지, QR) | 매장 갤럭시 `Brave` / PC |
 | `index.html` | 첫 화면 — 매장 플레이어 / 손님 신청곡으로 가는 링크 두 개 | 아무 주소나 열었을 때 |
 | `sw.js` · `manifest.json` · 아이콘 2종 | PWA(홈 화면 설치)용. Service Worker는 같은 출처의 주크박스 파일만 다루고 **외부 요청(Firebase·Google API 등)은 그대로 통과**시킴 | — |
+| `assets/logo-full.png` · `assets/logo-fish.png` | 브랜드 로고(상단 간판) · 노가리 심볼(푸터/브랜드 줄) — 표시 크기의 2~3배로 리사이즈·최적화한 PNG (원본 `nogari-poster/logo_transparent_color.png`, `brand-mockups/assets/logo-fish.png`) | — |
 | `README.md` | 이 문서 | — |
 
 별도 빌드 도구 없이 순수 HTML/CSS/JS 파일로 바로 열립니다. (`preview/*.png` 미리보기 캡처는 저장소에 올리지 않습니다 — `.gitignore` 처리)
@@ -280,3 +281,25 @@ async function prefetchSimilar(pick) {
 - **제목 자동 확인(oEmbed)** 과 **QR 이미지 생성(api.qrserver.com → quickchart.io)** 은 외부 무료 API라, 막히면 제목은 직접 입력하고 QR은 다른 생성기를 쓰면 됩니다.
 - **플레이어 탭은 한 기기에서 하나만** 여세요. 새로고침하면 그 세션의 '지금 재생 중' 표시는 초기화됩니다.
 - 유튜브 광고가 붙을 수 있고, 매장에서의 공개 재생(유튜브 약관·음원 저작권)은 별도 확인이 필요한 부분입니다.
+
+---
+
+## 8. 브랜드 UI — B안 · 크림·블루 간판 (2026-12-31 적용)
+
+시안 2종(A안 딥 네이비 / B안 크림·블루 간판) 비교에서 **B안**을 최종 선택해 `guest.html` · `player.html` · `index.html`에 그대로 적용했습니다. (기준 시안: `downloads/nogari-jukebox/brand-mockups/mockup-B-cream.png`, `mockup-B-cream-player.png`)
+
+| 토큰 | 값 | 쓰는 곳 |
+|---|---|---|
+| 크림 배경 | `#fbf7ee` (상단 옅은 옐로 글로우 `rgba(250,204,21,.22)` → 하단 `#f7f1e2`) | `body` |
+| 로열 블루 | `#1d4ed8` | 카드 `2px` 테두리·`4px 4px 0` 오프셋 그림자, 굵은 타이포, 헤더 `6px double` 이중 실선, 뱃지·테두리 |
+| 잉크 블루 | `#10246b` | 곡 제목·본문 굵은 글씨 |
+| 노가리 옐로우 | `#facc15` | 검색·신청·시작·생일축하 버튼, `원곡 음원` 배지, 헤드라인 "신청곡" 마커 하이라이트 |
+| 옐로 틴트 | `#fff7d1` | 신청 안내 박스, 상태 안내(`notice`), 활성 컨트롤 |
+| 화이트 카드 | `#ffffff` | 모든 카드 |
+
+- **상단**: 실제 로고 `assets/logo-full.png` + `── 서부시장 한식포차 · 노가리집 ──`(플레이어는 `── STORE PLAYER · 매장 플레이어 ──` + `매장 플레이어` 헤드라인) → 아래 `6px double` 블루 룰.
+- **하단 푸터**(세 페이지 공통): `assets/logo-fish.png` + `매일 17:00 - 02:00 · @west__nohgali`.
+- **매장 플레이어**: 상단 바는 노가리 심볼 + `서부시장 노가리집 · 주크박스` + 상태 알약(재생 중 = 옐로), 분위기 칩은 흰 바탕/블루 테두리, **선택된 칩은 로열 블루 바탕 + 크림 글씨 + 옐로 곡 수**, `🎂 생일축하 즉시 틀기`는 옐로 틴트 바탕(재생 중엔 로열 블루 바탕), 활성 컨트롤(셔플 켜짐·화면 꺼짐 방지 켜짐)은 옐로 바탕, `■ 완전 정지`는 레드 외곽선.
+- `manifest.json`: `theme_color: "#1d4ed8"`, `background_color: "#fbf7ee"` / `<meta name="theme-color">`도 세 페이지 모두 `#1d4ed8`.
+- `sw.js`: 캐시 `nogari-jukebox-v2`로 올리고 `CORE_ASSETS`에 `assets/logo-full.png` · `assets/logo-fish.png` 추가 (외부 출처 통과 규칙은 그대로).
+- 기능(Firebase 실시간 동기화, 원곡 우선 검색, 링크 직접 신청 접이식, 분위기 프리셋 6종 137곡, 생일축하 즉시 틀기, 완전 정지, `userPaused`, 오후 5시 시작, Wake Lock, QR 만들기)은 로직 변경 없이 그대로입니다. `guest.html`의 「지금 나오는 노래」 카드만 재생 상태에 따라 `재생 중 / 대기 중` 표시가 바뀌도록 추가했습니다.

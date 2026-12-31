@@ -8,7 +8,7 @@
  *  - network-first: 항상 네트워크에서 최신 파일을 받아(HTTP 캐시는 no-cache로 재검증)
  *    player.html이 낡은 버전에 묶이지 않게 한다. 네트워크가 없을 때만 캐시로 대신 응답한다.
  */
-const CACHE_NAME = 'nogari-jukebox-v1';
+const CACHE_NAME = 'nogari-jukebox-v2';
 const SCOPE_PATH = new URL('./', self.location.href).pathname; // 예: /nogari-jukebox/
 const CORE_ASSETS = [
   './',
@@ -17,7 +17,9 @@ const CORE_ASSETS = [
   './guest.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './assets/logo-full.png',
+  './assets/logo-fish.png'
 ];
 
 self.addEventListener('install', function (event) {

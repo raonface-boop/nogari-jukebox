@@ -3,138 +3,94 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#100e0b">
+<meta name="theme-color" content="#1d4ed8">
 <meta name="format-detection" content="telephone=no">
 <title>서부시장 노가리집 · 주크박스</title>
 <style>
+  /* B안 · 크림·블루 간판 (Retro Signboard) */
   :root {
-    --bg: #100e0b;
-    --bg-2: #17140f;
-    --card: #1c1813;
-    --line: #2e2820;
-    --line-2: #3d3529;
-    --text: #f3ece0;
-    --muted: #b3a692;
-    --faint: #857966;
-    --amber: #f2b24a;
-    --amber-soft: rgba(242, 178, 74, .13);
-    --amber-line: rgba(242, 178, 74, .42);
+    --cream: #fbf7ee;
+    --paper: #ffffff;
+    --blue: #1d4ed8;
+    --blue-deep: #10246b;
+    --blue-muted: #5b6c9b;
+    --blue-faint: #6b7aa8;
+    --blue-soft: #eef2fd;
+    --blue-line: #dbe4fb;
+    --yellow: #facc15;
+    --yellow-tint: #fff7d1;
     --radius: 18px;
+    --shadow: 4px 4px 0 0 var(--blue);
     --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Pretendard", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0;
-    min-height: 100vh;
-    min-height: 100dvh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background:
-      radial-gradient(1000px 420px at 50% -160px, rgba(242, 178, 74, .12), transparent 72%),
-      var(--bg);
-    color: var(--text);
+    margin: 0; min-height: 100vh; min-height: 100dvh;
+    color: var(--blue-deep);
+    background-color: var(--cream);
+    background-image:
+      radial-gradient(460px 260px at 50% -80px, rgba(250, 204, 21, .22), transparent 70%),
+      linear-gradient(180deg, #fdf9f1 0%, #fbf7ee 40%, #f7f1e2 100%);
+    background-repeat: no-repeat;
     font-family: var(--font);
+    font-weight: 500;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
-  .wrap {
-    width: 100%;
-    max-width: 520px;
-    padding: 28px 18px calc(32px + env(safe-area-inset-bottom));
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 0 4px;
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-  }
-  .dot {
-    width: 9px; height: 9px; border-radius: 50%; flex: none;
-    background: var(--amber);
-    box-shadow: 0 0 12px rgba(242, 178, 74, .75);
-  }
-  .brand .sep { color: var(--faint); font-weight: 600; }
-  .sub {
-    margin: 10px 4px 0;
-    font-size: 14.5px;
-    color: var(--muted);
-  }
-  .cards {
-    display: grid;
-    gap: 12px;
-    margin-top: 22px;
-  }
+  .wrap { width: 100%; max-width: 500px; margin: 0 auto; padding: 0 20px calc(30px + env(safe-area-inset-bottom)); }
+
+  .hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 30px 0 20px; border-bottom: 6px double var(--blue); }
+  .sign img { display: block; width: 132px; height: auto; }
+  .kicker { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; font-weight: 800; letter-spacing: .13em; color: var(--blue); }
+  .kicker::before, .kicker::after { content: ''; display: block; width: 26px; height: 2px; border-radius: 1px; background: var(--blue); opacity: .75; }
+  .headline { margin: 8px 0 0; font-size: 34px; font-weight: 800; line-height: 1.22; letter-spacing: -.02em; color: var(--blue); }
+  .headline em { position: relative; z-index: 0; display: inline-block; font-style: normal; }
+  .headline em::before { content: ''; position: absolute; left: -2px; right: -2px; bottom: 3px; height: 36%; z-index: -1; background: var(--yellow); transform: skewX(-6deg); border-radius: 2px; }
+  .sub { margin: 10px 0 0; font-size: 13.5px; line-height: 1.6; color: #3d4f8a; }
+
+  .cards { display: grid; gap: 14px; margin-top: 20px; }
   .card {
-    display: flex;
-    align-items: center;
-    gap: 14px;
+    display: flex; align-items: center; gap: 14px;
     padding: 18px 16px;
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    color: inherit;
-    text-decoration: none;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: border-color .15s ease, background .15s ease, transform .08s ease;
+    background: var(--paper);
+    border: 2px solid var(--blue); border-radius: var(--radius); box-shadow: var(--shadow);
+    color: inherit; text-decoration: none;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    transition: transform .08s ease, background .15s ease;
   }
-  .card:hover { border-color: var(--amber-line); }
-  .card:active { transform: scale(.99); background: var(--bg-2); }
-  .card:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
-  .card.primary {
-    background:
-      linear-gradient(180deg, rgba(242, 178, 74, .14), rgba(242, 178, 74, .05)),
-      var(--card);
-    border-color: var(--amber-line);
-  }
+  .card:active { transform: translate(1px, 1px); background: var(--blue-soft); }
+  .card:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  .card.primary { background: var(--yellow-tint); }
   .icon {
-    flex: none;
-    width: 44px; height: 44px;
-    display: grid;
-    place-items: center;
-    border-radius: 13px;
-    background: var(--amber-soft);
-    color: var(--amber);
-    font-size: 22px;
-    line-height: 1;
+    flex: none; width: 46px; height: 46px;
+    display: grid; place-items: center;
+    border-radius: 12px; border: 2px solid var(--blue);
+    background: var(--yellow); color: var(--blue-deep);
+    font-size: 20px; font-weight: 800; line-height: 1;
+    box-shadow: 2px 2px 0 var(--blue);
   }
+  .card.primary .icon { background: var(--blue); color: var(--yellow); box-shadow: 2px 2px 0 var(--blue-deep); }
   .txt { min-width: 0; flex: 1; }
-  .title {
-    display: block;
-    font-size: 17px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-  }
-  .desc {
-    display: block;
-    margin-top: 3px;
-    font-size: 13.5px;
-    color: var(--muted);
-  }
-  .arrow {
-    flex: none;
-    color: var(--faint);
-    font-size: 18px;
-    line-height: 1;
-  }
-  .note {
-    margin: 18px 4px 0;
-    font-size: 12.5px;
-    color: var(--faint);
-  }
+  .title { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.01em; color: var(--blue-deep); }
+  .desc { display: block; margin-top: 3px; font-size: 13px; color: var(--blue-muted); }
+  .arrow { flex: none; color: var(--blue); font-size: 18px; font-weight: 800; line-height: 1; }
+
+  .note { margin: 18px 2px 0; font-size: 12.5px; line-height: 1.6; color: var(--blue-muted); text-align: center; }
+
+  .foot { margin-top: 26px; padding-top: 20px; border-top: 1.5px solid rgba(29, 78, 216, .45); text-align: center; font-size: 12.3px; font-weight: 700; color: var(--blue); line-height: 1.65; }
+  .foot-fish { display: block; width: 74px; height: auto; margin: 0 auto 10px; }
+  .foot b { font-weight: 800; }
 </style>
 </head>
 <body>
 <main class="wrap">
-  <header>
-    <div class="brand"><span class="dot" aria-hidden="true"></span>서부시장 노가리집<span class="sep">·</span>주크박스</div>
+  <header class="hero">
+    <div class="sign"><img src="assets/logo-full.png" alt="노가리집 · 서부시장 한식포차" width="132" height="108"></div>
+    <div class="kicker">서부시장 한식포차 · 노가리집</div>
+    <h1 class="headline">노가리집 <em>주크박스</em></h1>
     <p class="sub">어느 쪽으로 들어갈까요?</p>
   </header>
 
@@ -158,6 +114,11 @@
   </nav>
 
   <p class="note">매장 기기에서는 「매장 플레이어」를 열어 두고, 손님에게는 「손님 신청곡」 주소로 QR을 보여 주세요.</p>
+
+  <footer class="foot">
+    <img class="foot-fish" src="assets/logo-fish.png" alt="" width="74" height="24">
+    매일 17:00 - 02:00 · <b>@west__nohgali</b>
+  </footer>
 </main>
 </body>
 </html>

@@ -3,5 +3,6 @@ preview/
 *.png
 !icon-192.png
 !icon-512.png
+!assets/*.png
 .DS_Store
 Thumbs.db

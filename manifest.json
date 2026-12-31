@@ -6,8 +6,8 @@
   "start_url": "./player.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#100e0b",
-  "theme_color": "#100e0b",
+  "background_color": "#fbf7ee",
+  "theme_color": "#1d4ed8",
   "icons": [
     {
       "src": "icon-192.png",
