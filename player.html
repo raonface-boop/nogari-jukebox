@@ -213,6 +213,41 @@
   .log { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
   .log li { display: flex; gap: 10px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
   .log-time { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+  /* 분위기 프리셋 6종 + 생일축하 즉시 틀기 */
+  .mood-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .mood-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .mood-title { font-size: 14.5px; font-weight: 800; letter-spacing: -0.01em; }
+  .mood-now { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 640px) { .preset-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .preset-chip {
+    min-height: 58px; padding: 8px 4px; border-radius: 14px;
+    background: var(--bg-2); border: 1px solid var(--line-2); color: var(--text);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center;
+  }
+  .preset-chip .pc-name { font-size: 14px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+  .preset-chip .pc-count { font-size: 11px; font-weight: 700; color: var(--faint); }
+  .preset-chip:active { transform: translateY(1px); background: var(--line); }
+  .preset-chip.on {
+    background: var(--amber); border-color: var(--amber); color: #20170a;
+    box-shadow: 0 8px 20px rgba(242, 178, 74, .22), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  .preset-chip.on .pc-count { color: #5a3d0d; }
+  .birthday-btn {
+    width: 100%; min-height: 70px; padding: 10px 14px; border: none; border-radius: 16px;
+    background: linear-gradient(135deg, #ff5f86 0%, #ff8a55 55%, #ffc24a 100%);
+    color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center;
+    box-shadow: 0 12px 26px rgba(255, 95, 134, .26), inset 0 1px 0 rgba(255, 255, 255, .38);
+    text-shadow: 0 1px 2px rgba(120, 30, 10, .28);
+  }
+  .birthday-btn .bd-main { font-size: 20px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.25; }
+  .birthday-btn .bd-sub { font-size: 11.5px; font-weight: 700; opacity: .92; }
+  .birthday-btn:active { transform: translateY(1px); filter: brightness(.96); }
+  .birthday-btn.on { outline: 3px solid rgba(255, 255, 255, .85); outline-offset: -3px; }
 </style>
 </head>
 <body>
@@ -245,6 +280,18 @@
       </button>
     </section>
 
+    <section class="mood-card" aria-label="분위기 프리셋과 생일축하">
+      <div class="mood-head">
+        <span class="mood-title">🎶 분위기 바로 바꾸기</span>
+        <span class="mood-now" id="presetNow">지금 분위기 확인 중…</span>
+      </div>
+      <div class="preset-grid" id="presetGrid" role="group" aria-label="분위기 프리셋 6종"></div>
+      <button id="birthdayBtn" class="birthday-btn" type="button">
+        <span class="bd-main">🎂 생일축하 즉시 틀기</span>
+        <span class="bd-sub">지금 곡을 끊고 바로 재생 · 끝나면 원래 대기열/분위기로 자동 복귀</span>
+      </button>
+    </section>
+
     <section class="controls" aria-label="사장님 컨트롤">
       <button id="playPauseBtn" class="ctrl" type="button">▶ 재생</button>
       <button id="nextBtn" class="ctrl" type="button">⏭ 다음 곡</button>
@@ -266,7 +313,7 @@
 
     <section class="card" aria-labelledby="plTitleH">
       <h2 class="panel-title" id="plTitleH"><span>매장 기본 플레이리스트</span><span class="count" id="plCount">0곡</span></h2>
-      <p class="panel-sub">신청곡이 없을 때 순서대로(또는 셔플로) 계속 반복돼요. 기본으로 이문세 대표곡 15곡이 들어 있어요 — 재생이 안 되는 곡은 ✕로 빼고 가게 곡으로 바꿔 주세요.</p>
+      <p class="panel-sub">신청곡이 없을 때 셔플로 계속 반복되는 목록이에요. 위의 분위기 칩을 누르면 이 목록이 그 분위기(6종)로 바로 바뀌고, 직접 추가·삭제·순서변경한 목록은 ‘직접 편집한 목록’으로 남아요. 재생이 안 되는 곡은 ✕로 빼 주세요.</p>
       <ol class="list" id="plList"></ol>
       <div class="empty" id="plEmpty">기본곡이 없어요. 아래에 유튜브 링크를 넣어 추가해 주세요.</div>
       <div class="add-box">
@@ -321,31 +368,202 @@
 
   const ST_PLAYING = 1, ST_PAUSED = 2, ST_BUFFERING = 3, ST_ENDED = 0;
 
-  // 매장 기본 플레이리스트 (guest.html과 같은 목록 — 첫 실행 때만 쓰임)
-  // 이문세 공식 음원(Lee Moon Sae - Topic 채널) 단곡 15곡. 메들리·모음집·라이브 아님.
-  const DEFAULT_PLAYLIST = [
-    { videoId: 'eNXYBvCznks', title: '이문세 – 광화문 연가' },
-    { videoId: 'vO2Ve4nhNtk', title: '이문세 – 붉은 노을' },
-    { videoId: 'jdwGke-kWzs', title: '이문세 – 옛사랑' },
-    { videoId: 'LrMnzL7Qw2o', title: '이문세 – 가로수 그늘 아래 서면' },
-    { videoId: 'sclOqrS8WNQ', title: '이문세 – 소녀' },
-    { videoId: '9BTUcgaRgIw', title: '이문세 – 조조할인' },
-    { videoId: 'mf1a6VfspKg', title: '이문세 – 깊은 밤을 날아서' },
-    { videoId: 'dserjclvVsY', title: '이문세 – 사랑이 지나가면' },
-    { videoId: 'ezIudy9R_68', title: '이문세 – 난 아직 모르잖아요' },
-    { videoId: 'jlYnPftylY4', title: '이문세 – 이별 이야기' },
-    { videoId: 'k86b7E8ZVZ0', title: '이문세 – 가을이 오면' },
-    { videoId: 'QqNglLePifg', title: '이문세 – 기억이란 사랑보다' },
-    { videoId: 'BGq7A1kUCl4', title: '이문세 – 알 수 없는 인생' },
-    { videoId: 'b0M56kvLuXs', title: '이문세 – 빗속에서' },
-    { videoId: 'pWCM5GA6DiY', title: '이문세 – 애수' }
+  // 매장 분위기 프리셋 6종 (guest.html과 같은 목록 — 첫 실행 때만 쓰임)
+  // 모든 곡은 YouTube Data API v3(videos.list)로 status.embeddable === true · 단곡(60~600초) · 공개 · 생방송 아님을 확인한 영상 ID.
+  // 가능한 한 '- Topic' 공식 원곡 음원 채널을 쓴다(일부 구곡·최신곡은 아티스트/레이블 공식 채널).
+  const PRESETS = [
+    {
+      id: 'leemunsae', name: '이문세', songs: [
+        { videoId: 'eNXYBvCznks', title: '이문세 – 광화문 연가' },
+        { videoId: 'vO2Ve4nhNtk', title: '이문세 – 붉은 노을' },
+        { videoId: 'jdwGke-kWzs', title: '이문세 – 옛사랑' },
+        { videoId: 'LrMnzL7Qw2o', title: '이문세 – 가로수 그늘 아래 서면' },
+        { videoId: 'sclOqrS8WNQ', title: '이문세 – 소녀' },
+        { videoId: '9BTUcgaRgIw', title: '이문세 – 조조할인' },
+        { videoId: 'mf1a6VfspKg', title: '이문세 – 깊은 밤을 날아서' },
+        { videoId: 'dserjclvVsY', title: '이문세 – 사랑이 지나가면' },
+        { videoId: 'ezIudy9R_68', title: '이문세 – 난 아직 모르잖아요' },
+        { videoId: 'jlYnPftylY4', title: '이문세 – 이별 이야기' },
+        { videoId: 'k86b7E8ZVZ0', title: '이문세 – 가을이 오면' },
+        { videoId: 'QqNglLePifg', title: '이문세 – 기억이란 사랑보다' },
+        { videoId: 'BGq7A1kUCl4', title: '이문세 – 알 수 없는 인생' },
+        { videoId: 'b0M56kvLuXs', title: '이문세 – 빗속에서' },
+        { videoId: 'pWCM5GA6DiY', title: '이문세 – 애수' },
+        { videoId: 'AkW5QOghnD0', title: '이문세 – 그대와 영원히' },
+        { videoId: 'W7bNAwBN8dY', title: '이문세 – 그녀의 웃음소리뿐' },
+        { videoId: 'Gc2YhshTeJA', title: '이문세 – 슬픈 사랑의 노래 (With 이소라)' },
+        { videoId: 'muw3xU91G9w', title: '이문세 – 사랑은 늘 도망가' },
+        { videoId: 'll9uFmfFvxo', title: "이문세 – 내 사랑 '심수봉'" },
+        { videoId: 'r7xZYy_bEx4', title: '이문세 – 오래된 사진처럼' },
+        { videoId: 'OsExfKv4ngw', title: '이문세 – 오래된 이야기' },
+        { videoId: 'Rx6g_QdHghE', title: '이문세 – 사랑의 꽃' },
+        { videoId: '_D4GxHrCgYU', title: '이문세 – 바보스럽게' },
+        { videoId: 'AUcZyiO_iOI', title: '이문세 – 슬픔도 지나고 나면' }
+      ]
+    },
+    {
+      id: 'citypop', name: '시티팝', songs: [
+        { videoId: 'h-w_nLeYQN8', title: '김현철 – 춘천가는 기차' },
+        { videoId: '8l03U8d7mIw', title: '김현철 – 달의 몰락' },
+        { videoId: 'af-gM-w2yyM', title: '빛과 소금 – 샴푸의 요정' },
+        { videoId: '9GhkhL1FtI0', title: '빛과 소금 – 그대에게 띄우는 편지' },
+        { videoId: 'UvqyYDUTUN4', title: '윤상 – 이별의 그늘' },
+        { videoId: '5zr1_RgGHZU', title: '윤상 – 너에게' },
+        { videoId: '_ETQqz4UpQ0', title: '박성신 – 한번만 더' },
+        { videoId: 'Q8UAkHXgZEA', title: '장필순 – 나의 외로움이 널 부를 때' },
+        { videoId: 'tXkU3JVe3tE', title: '이은하 – 미소를 띄우며 나를 보낸 그 모습처럼' },
+        { videoId: 'MZ5zQd6imuw', title: '나미 – 빙글빙글' },
+        { videoId: '6O8oM-vPRtY', title: '유재하 – 사랑하기 때문에' },
+        { videoId: '2Au_na-wtlQ', title: '김완선 – 삐에로는 우릴 보고 웃지' },
+        { videoId: 'T_lC2O1oIew', title: '타케우치 마리야 – Plastic Love' },
+        { videoId: 'szy_L1-16wg', title: '타케우치 마리야 – September' },
+        { videoId: 'nuU2YHtxMik', title: '마츠바라 미키 – 真夜中のドア ~stay with me' },
+        { videoId: 'V72Pzy32FME', title: '안리(ANRI) – 悲しみがとまらない' },
+        { videoId: 'yiUuVRBaCy0', title: "안리(ANRI) – CAT'S EYE" },
+        { videoId: 'AZlnBW-MJh0', title: '안리(ANRI) – Remember Summer Days' },
+        { videoId: '_sOKkON_UnQ', title: '오오누키 타에코 – 4:00 A.M.' },
+        { videoId: 'ZvDoia1qnFY', title: '키쿠치 모모코 – Say Yes!' }
+      ]
+    },
+    {
+      id: 'oldpop', name: '올드팝송', songs: [
+        { videoId: 'HgzGwKwLmgM', title: "Queen – Don't Stop Me Now" },
+        { videoId: 'kijpcUv-b8M', title: 'Queen – Somebody To Love' },
+        { videoId: 'zO6D_BAuYCI', title: 'Queen – Crazy Little Thing Called Love' },
+        { videoId: 'sUJkCXE4sAA', title: 'Queen – Love Of My Life' },
+        { videoId: 'fJ9rUzIMcZQ', title: 'Queen – Bohemian Rhapsody' },
+        { videoId: 'QwVjTlTdIDQ', title: 'Billy Joel – Piano Man' },
+        { videoId: 'hCuMWrfXG4E', title: 'Billy Joel – Uptown Girl' },
+        { videoId: 'HaA3YZ6QdJU', title: 'Billy Joel – Just the Way You Are' },
+        { videoId: 'Cx3QmqV2pHg', title: "Billy Joel – She's Always a Woman" },
+        { videoId: 'dLl4PZtxia8', title: 'Eagles – Hotel California' },
+        { videoId: '5igDtWadYms', title: 'Eagles – Take It Easy' },
+        { videoId: '-q93wc3-deU', title: 'Eagles – Desperado' },
+        { videoId: 'oE56g61mW44', title: "Stevie Wonder – Isn't She Lovely" },
+        { videoId: 'MIa7NRT64us', title: 'Stevie Wonder – I Just Called To Say I Love You' },
+        { videoId: '6yUq_-_v4rI', title: 'Carpenters – (They Long To Be) Close To You' },
+        { videoId: 'chb661WIIHM', title: 'Carpenters – Yesterday Once More' },
+        { videoId: 'ZnnEe7c7EBc', title: 'Carpenters – Top Of The World' },
+        { videoId: 'XpqqjU7u5Yc', title: 'Bee Gees – How Deep Is Your Love' },
+        { videoId: 'FT3D1Cu6g10', title: 'Elton John – Your Song' },
+        { videoId: 'CGj85pVzRJs', title: 'The Beatles – Let It Be' },
+        { videoId: '4fWyzwo1xg0', title: 'Simon & Garfunkel – The Sound of Silence' },
+        { videoId: 'xFrGuyw1V8s', title: 'ABBA – Dancing Queen' },
+        { videoId: '1A0MPWseJIE', title: "Chicago – Hard To Say I'm Sorry" },
+        { videoId: 'JWdZEumNRmI', title: 'Air Supply – All Out Of Love' }
+      ]
+    },
+    {
+      id: 'kimkwangseok', name: '김광석', songs: [
+        { videoId: 'L7lED8RtdAI', title: '김광석 – 서른 즈음에' },
+        { videoId: 'ZZEv8ZB6G_s', title: '김광석 – 사랑했지만' },
+        { videoId: 'CYtv_k3fZyU', title: '김광석 – 이등병의 편지' },
+        { videoId: 'NASQB-oJ6dI', title: '김광석 – 너무 아픈 사랑은 사랑이 아니었음을' },
+        { videoId: 'f3G0_ZQsDZo', title: '김광석 – 먼지가 되어' },
+        { videoId: 'gye-F_c4HBY', title: '김광석 – 어느 60대 노부부 이야기' },
+        { videoId: 'oy9BSiKIY4E', title: '김광석 – 거리에서' },
+        { videoId: 'Fy9SW-cf-74', title: '김광석 – 잊어야 한다는 마음으로' },
+        { videoId: 't0etgCzvohc', title: '김광석 – 흐린 가을 하늘에 편지를 써' },
+        { videoId: 'ZpvkSOtASIc', title: '김광석 – 나의 노래' },
+        { videoId: 'YbstzlWROqY', title: '김광석 – 바람과 나' },
+        { videoId: '-fQ4sajHM2c', title: '김광석 – 그루터기' },
+        { videoId: '_ONoJHzCzMY', title: '김광석 – 두 바퀴로 가는 자동차' },
+        { videoId: 'MrDdP6P5zgg', title: '김광석 – 일어나' },
+        { videoId: 'UN088ASfMVw', title: '김광석 – 그날들' },
+        { videoId: 'YWVTqzEsbvI', title: '김광석 – 너에게' },
+        { videoId: '7UwJkhLMtJQ', title: '김광석 – 말하지 못한 내 사랑' },
+        { videoId: 'DfBaNMRybnY', title: '김광석 – 사랑이라는 이유로' },
+        { videoId: '9eFOzhmubWA', title: '김광석 – 혼자 남은 밤' },
+        { videoId: 'V20kfzhjVw8', title: '김광석 – 바람이 불어오는 곳' }
+      ]
+    },
+    {
+      id: 'rockballad', name: '2000 락발라드', songs: [
+        { videoId: 'ZhI9tQP4Abw', title: '버즈 – 가시' },
+        { videoId: 'lnoY6MxJGao', title: '버즈 – 남자를 몰라' },
+        { videoId: '1nsb9BJAWUY', title: '버즈 – 어쩌면' },
+        { videoId: 'h0cj_A0np-M', title: '버즈 – 은인' },
+        { videoId: 'GSXvwmamkoU', title: '버즈 – 겁쟁이' },
+        { videoId: 'VwuP95CES70', title: 'YB(윤도현) – 사랑했나봐' },
+        { videoId: 'PonrtVwpZ6c', title: 'YB(윤도현) – 아직도 널' },
+        { videoId: 'SSB7Bp7Mh9w', title: '플라워 – 눈물' },
+        { videoId: 'hHWHFZxqHV4', title: '플라워 – 기억' },
+        { videoId: 'ABo0uV8xITk', title: '최재훈 – 널 보낸 후에' },
+        { videoId: '5K_xx6LTjW0', title: '최재훈 – 나쁜남자' },
+        { videoId: 'W6zKPBsRRog', title: 'izi – 응급실' },
+        { videoId: 'JUsx0zuQSmo', title: '임창정 – 소주한잔' },
+        { videoId: 'lbLeVCAqd7Y', title: 'M.C the MAX – 어디에도' },
+        { videoId: 'a18EDyLJFzs', title: 'M.C the MAX – 사랑을 외치다' },
+        { videoId: 'NfDeBiVy_IY', title: 'M.C the MAX – 행복하지 말아요' },
+        { videoId: 'Cq2O6bdIEoE', title: '야다 – 이미 슬픈 사랑' },
+        { videoId: 'ZcMHnSighm0', title: '야다 – 인연' },
+        { videoId: 'I_ktvnjSmWo', title: "더 크로스 – Don't Cry" },
+        { videoId: 'RoTdNhG83_I', title: '더 크로스 – 백설공주를 사랑한 난쟁이' },
+        { videoId: 'cscFA7ecWng', title: '이승철 – 그런 사람 또 없습니다' },
+        { videoId: 'gnLwCb8Cz7I', title: 'FT아일랜드 – 사랑앓이' },
+        { videoId: '8vL_nWjFTPk', title: '넬 – 기억을 걷는 시간' }
+      ]
+    },
+    {
+      id: 'latest', name: '최신가요', songs: [
+        { videoId: '2o1zdX72400', title: 'DAY6 – HAPPY' },
+        { videoId: 'yss4rIrHl6o', title: 'DAY6 – 녹아내려요' },
+        { videoId: 'RowlrvmyFEk', title: 'DAY6 – Welcome to the Show' },
+        { videoId: 'JleoAppaxi0', title: '아이유 – Love wins all' },
+        { videoId: 'mFbILexYSQg', title: '아이유 – 홀씨' },
+        { videoId: 'phuiiNCxRMg', title: 'aespa – Supernova' },
+        { videoId: 'jWQx2f-CErU', title: 'aespa – Whiplash' },
+        { videoId: 'nFYwcndNuOY', title: 'aespa – Armageddon' },
+        { videoId: 'ZncbtRo7RXs', title: '뉴진스 – Supernatural' },
+        { videoId: 'Q3K0TOvTOno', title: '뉴진스 – How Sweet' },
+        { videoId: 'ImuWa3SJulY', title: 'QWER – 고민중독' },
+        { videoId: 'AlirzLFEHUI', title: 'QWER – 내 이름 맑음' },
+        { videoId: 'ekr2nIex040', title: '로제(ROSÉ) – APT.' },
+        { videoId: 'eA0lHNZ1KCA', title: '로제(ROSÉ) – toxic till the end' },
+        { videoId: 'xCu7oRu_9ew', title: '악뮤 – Hero' },
+        { videoId: 'D54StAZFUrc', title: '악뮤 – 소문의 낙원' },
+        { videoId: 'tN5vZjgmFxo', title: '잔나비 – 첫사랑은 안녕히' },
+        { videoId: 'y0wzEYpwT_k', title: '성시경 – 사랑이 눈에 보이는 것보다 가까이 있음' },
+        { videoId: 'NMjhjrBIrG8', title: '지드래곤 – POWER' },
+        { videoId: 'xoDJBPbPENQ', title: '이무진 – 밤무대' },
+        { videoId: '1bZNp9d7pLM', title: '이무진 – 청춘만화' },
+        { videoId: 'rTKqSmX9XhQ', title: '(여자)아이들 – Klaxon' },
+        { videoId: 'g36q0ZLvygQ', title: '아이브 – REBEL HEART' },
+        { videoId: '38xYeot-ciM', title: '아이브 – ATTITUDE' },
+        { videoId: 'exU4ueUgAc8', title: '르세라핌 – CRAZY' }
+      ]
+    }
   ];
 
+  // 🎂 생일축하 즉시 틀기 — 검증된 embeddable 단곡(공식 음원). 첫 곡이 재생 불가면 다음 곡으로 자동 시도.
+  const BIRTHDAY_TRACKS = [
+    { videoId: '3QfhYI8uKZI', title: 'JOY – Happy Birthday To You' },
+    { videoId: 'XJ-9ofWKaGQ', title: '생일 축하합니다 (한국어)' },
+    { videoId: '_IZr5G8kSK8', title: '터보 – 생일 축하곡' }
+  ];
+
+  function findPreset(id) {
+    for (let i = 0; i < PRESETS.length; i++) {
+      if (PRESETS[i].id === id) return PRESETS[i];
+    }
+    return null;
+  }
+
+  function presetItems(preset) {
+    return preset.songs.map(function (x) {
+      return { id: 'd_' + x.videoId, videoId: x.videoId, title: x.title, by: '', at: 0 };
+    });
+  }
+
+  // 첫 실행 기본값 = 이문세 프리셋(25곡)
+  const DEFAULT_PLAYLIST = PRESETS[0].songs;
+
   // 기본곡 목록 버전 — 목록이 바뀌면 올린다.
-  // 1: 옛 예시 8곡(나훈아·장윤정·임영웅…) / 2: 이문세 대표곡 15곡
-  const DEFAULT_PLAYLIST_VERSION = 2;
+  // 1: 옛 예시 8곡(나훈아·장윤정·임영웅…) / 2: 이문세 대표곡 15곡 / 3: 분위기 프리셋 6종(기본 이문세 25곡)
+  const DEFAULT_PLAYLIST_VERSION = 3;
   const LEGACY_DEFAULT_IDS_V1 = ['MRrXRlVd0P0', 'P3Gde3RwTzA', 'LKQ-18LoFQk', '9bZkp7q19f0', 'tXV7dfvSefo', 'mezYFe9DLRk', 'jeqdYqsrsA0', 'fJ9rUzIMcZQ'];
-  let migratedFromLegacy = false;   // 옛 예시 8곡을 자동 교체했는지 (init에서 로그로 알림)
+  const LEGACY_DEFAULT_IDS_V2 = ['eNXYBvCznks', 'vO2Ve4nhNtk', 'jdwGke-kWzs', 'LrMnzL7Qw2o', 'sclOqrS8WNQ', '9BTUcgaRgIw', 'mf1a6VfspKg', 'dserjclvVsY', 'ezIudy9R_68', 'jlYnPftylY4', 'k86b7E8ZVZ0', 'QqNglLePifg', 'BGq7A1kUCl4', 'b0M56kvLuXs', 'pWCM5GA6DiY'];
+  let migratedFromLegacy = false;   // 옛 기본 목록을 새 이문세 프리셋으로 자동 교체했는지 (init에서 로그로 알림)
 
   /* =====================================================================
    * 1. 상태 모양 / 정리 (guest.html과 동일)
@@ -354,14 +572,13 @@
     return {
       v: 1,
       plVer: DEFAULT_PLAYLIST_VERSION,
+      presetId: PRESETS[0].id,
       rev: 0,
       updatedAt: 0,
       queue: [],
       nowPlaying: null,
-      defaultPlaylist: DEFAULT_PLAYLIST.map(function (x) {
-        return { id: 'd_' + x.videoId, videoId: x.videoId, title: x.title, by: '', at: 0 };
-      }),
-      settings: { shuffleDefault: false, qrUrl: '' }
+      defaultPlaylist: presetItems(PRESETS[0]),
+      settings: { shuffleDefault: true, qrUrl: '' }
     };
   }
 
@@ -379,7 +596,7 @@
   function cleanNow(x) {
     const it = cleanItem(x);
     if (!it) return null;
-    it.source = (x.source === 'queue' || x.source === 'default') ? x.source : 'default';
+    it.source = (x.source === 'queue' || x.source === 'default' || x.source === 'birthday') ? x.source : 'default';
     it.startedAt = Number(x.startedAt) || 0;
     return it;
   }
@@ -390,6 +607,7 @@
     return {
       v: 1,
       plVer: Number(raw.plVer) || 1,
+      presetId: typeof raw.presetId === 'string' ? raw.presetId.slice(0, 30) : '',
       rev: Number(raw.rev) || 0,
       updatedAt: Number(raw.updatedAt) || 0,
       queue: (Array.isArray(raw.queue) ? raw.queue : []).map(cleanItem).filter(Boolean).slice(0, 100),
@@ -404,21 +622,29 @@
     };
   }
 
-  // 저장된 기본 플레이리스트가 '손대지 않은 옛 예시 8곡' 그대로면 새 기본곡(이문세 15곡)으로 자동 교체한다.
-  // 사용자가 곡을 추가·삭제·순서변경한 목록이면 건드리지 않는다.
+  // 저장된 기본 플레이리스트가 '손대지 않은 옛 목록'(v1 예시 8곡 또는 v2 이문세 15곡) 그대로면
+  // 새 이문세 프리셋(25곡 · 셔플)으로 자동 교체한다.
+  // 사용자가 곡을 추가·삭제·순서변경한 목록이면 목록은 그대로 두고 '직접 편집한 목록'(presetId '')으로 표시만 한다.
   function migrateDefaultPlaylist(st) {
     if (!st) return false;
-    if ((Number(st.plVer) || 1) >= DEFAULT_PLAYLIST_VERSION) return false;
+    const ver = Number(st.plVer) || 1;
+    if (ver >= DEFAULT_PLAYLIST_VERSION) return false;
     const pl = st.defaultPlaylist || [];
-    const untouchedLegacy = pl.length === LEGACY_DEFAULT_IDS_V1.length && pl.every(function (x, i) {
-      return x && x.videoId === LEGACY_DEFAULT_IDS_V1[i];
-    });
-    if (untouchedLegacy) {
-      st.defaultPlaylist = defaultState().defaultPlaylist;
+    function sameIds(ids) {
+      return pl.length === ids.length && pl.every(function (x, i) { return x && x.videoId === ids[i]; });
+    }
+    const untouchedOld = (ver < 2 && sameIds(LEGACY_DEFAULT_IDS_V1)) || (ver === 2 && sameIds(LEGACY_DEFAULT_IDS_V2));
+    if (untouchedOld) {
+      st.defaultPlaylist = presetItems(PRESETS[0]);
+      st.presetId = PRESETS[0].id;
+      st.settings = st.settings || { shuffleDefault: true, qrUrl: '' };
+      st.settings.shuffleDefault = true;
       if (st.nowPlaying && !st.defaultPlaylist.some(function (x) { return x.videoId === st.nowPlaying.videoId; })) {
         st.nowPlaying = null;
       }
       migratedFromLegacy = true;
+    } else {
+      st.presetId = '';
     }
     st.plVer = DEFAULT_PLAYLIST_VERSION;
     st.updatedAt = Date.now();
@@ -563,12 +789,17 @@
         let raw = null;
         try { raw = JSON.parse(r.txt); } catch (e) { raw = null; }
         const st = normalize(raw);
+        const migrated = st ? migrateDefaultPlaylist(st) : false;
         if (st && accept(st)) {
           write(cache);
           broadcast();
           emit('remote');
         }
         markReady();
+        if (migrated) {
+          // 원격에 남아 있던 옛 기본 목록을 새 프리셋으로 바꾼 내용을 Firebase에도 곧 반영한다 (rev를 올려 저장)
+          Promise.resolve().then(function () { return tryUpdate(function () { return true; }, 1); });
+        }
         if (pendingPush) {
           pendingPush = false;
           if (!st || isNewer(cache, st)) return pushCache();
@@ -805,6 +1036,8 @@
 
   let lastDefaultVideoId = null;  // 순차 재생 커서
   let shuffleBag = [];            // 셔플: 한 바퀴 동안 같은 곡이 다시 안 나오게
+  let birthdayMode = false;       // 🎂 생일축하 곡 재생 중 — 끝나면(또는 오류 시) 원래 대기열/분위기로 복귀
+  let birthdayIndex = 0;          // 생일곡 목록에서 지금 시도 중인 순번
 
   let wakeLock = null;
   let wakeWanted = false;
@@ -912,6 +1145,13 @@
       isPlaying = false;
       loading = false;
       if (userPaused) { render(); return; }  // 완전 정지(stopVideo) 뒤 늦게 오는 ENDED는 무시
+      if (birthdayMode) {
+        birthdayMode = false;
+        log('🎂 생일축하 끝 — 원래 대기열/분위기로 복귀');
+        render();
+        playNext('생일축하 끝 · 원래 재생 복귀');
+        return;
+      }
       render();
       playNext('곡 종료');
     } else if (st === ST_PAUSED) {
@@ -946,8 +1186,20 @@
     const token = ++loadToken;          // 이번 로드는 무효 처리 (워치독·건너뛰기 타이머 구분용)
     consecutiveErrors++;
     const title = current ? (current.title || current.videoId) : '알 수 없는 곡';
-    setNotice('"' + title + '" 재생 불가(' + reason + ') → 다음 곡으로 넘어갑니다.', 'warn');
     log('재생 불가: ' + title + ' [' + reason + ']');
+    if (birthdayMode) {
+      // 생일축하 곡이 재생 불가면 목록의 다음 생일곡을 시도하고, 모두 안 되면 원래 재생으로 돌아간다
+      setNotice('"' + title + '" 재생 불가(' + reason + ') → 다른 생일축하 곡을 시도합니다.', 'warn');
+      render();
+      if (errorSkipTimer) clearTimeout(errorSkipTimer);
+      errorSkipTimer = setTimeout(function () {
+        if (token !== loadToken) return;
+        errorSkipTimer = null;
+        nextBirthdayOrResume();
+      }, 900);
+      return;
+    }
+    setNotice('"' + title + '" 재생 불가(' + reason + ') → 다음 곡으로 넘어갑니다.', 'warn');
     render();
     if (errorSkipTimer) clearTimeout(errorSkipTimer);
     errorSkipTimer = setTimeout(function () {
@@ -955,6 +1207,19 @@
       errorSkipTimer = null;
       playNext('오류 건너뜀');
     }, 900);
+  }
+
+  // 생일축하 대체 곡 시도 → 모두 실패하면 원래 대기열/분위기로 복귀
+  function nextBirthdayOrResume() {
+    birthdayIndex++;
+    if (birthdayIndex < BIRTHDAY_TRACKS.length) {
+      startTrack(BIRTHDAY_TRACKS[birthdayIndex], 'birthday', '생일축하 대체 곡');
+      return;
+    }
+    birthdayMode = false;
+    setNotice('생일축하 곡을 재생하지 못했어요. 원래 대기열/분위기로 돌아갑니다.', 'warn');
+    log('생일축하 곡 모두 재생 불가 — 원래 재생으로');
+    playNext('생일축하곡 재생 불가 · 복귀');
   }
 
   function clearWatchdog() {
@@ -990,7 +1255,7 @@
           loadToken++;
           log('버퍼링 초과 — 다음 곡으로');
           setNotice('재생이 시작되지 않아 다음 곡으로 넘어갑니다.', 'warn');
-          playNext('시간 초과');
+          if (birthdayMode) { nextBirthdayOrResume(); } else { playNext('시간 초과'); }
         }, 20000);
         return;
       }
@@ -999,7 +1264,7 @@
       loadToken++;
       log('재생 시작 안 됨 — 다음 곡으로');
       setNotice('재생이 시작되지 않아 다음 곡으로 넘어갑니다.', 'warn');
-      playNext('시간 초과');
+      if (birthdayMode) { nextBirthdayOrResume(); } else { playNext('시간 초과'); }
     }, 20000);
   }
 
@@ -1040,6 +1305,7 @@
   function playNext(reason) {
     if (!playerReady || !player) { pendingStart = true; return; }
     userPaused = false;
+    birthdayMode = false;
     clearPlainNotice();
     clearWatchdog();
     if (errorSkipTimer) { clearTimeout(errorSkipTimer); errorSkipTimer = null; }
@@ -1081,6 +1347,13 @@
       }
     }
 
+    startTrack(pick, source, reason);
+  }
+
+  // 한 곡을 플레이어에 올리고 상태(nowPlaying)·로그를 갱신한다.
+  // source: 'queue'(손님 신청곡) | 'default'(분위기·기본 목록) | 'birthday'(🎂 생일축하)
+  function startTrack(pick, source, reason) {
+    if (!pick) return;
     current = { videoId: pick.videoId, title: pick.title || '', by: pick.by || '', source: source };
     if (source === 'default') lastDefaultVideoId = pick.videoId;
 
@@ -1101,8 +1374,64 @@
       d.nowPlaying = nowPlaying;
     });
 
-    log((source === 'queue' ? '신청곡 재생: ' : '기본곡 재생: ') + (pick.title || pick.videoId) + ' · ' + reason);
+    const tag = source === 'queue' ? '신청곡 재생: ' : (source === 'birthday' ? '🎂 생일축하 재생: ' : '기본곡 재생: ');
+    log(tag + (pick.title || pick.videoId) + ' · ' + reason);
     loadVideo(pick.videoId);
+  }
+
+  // 분위기 프리셋 즉시 전환 — 한 번 탭으로 지금 곡을 끊고 그 분위기의 새 플레이리스트(셔플)를 바로 튼다.
+  // 대기열에 손님 신청곡이 있으면 대기열은 건드리지 않고, 이 곡 다음에 신청곡이 이어서 나온다.
+  function applyPreset(presetId, reason) {
+    const p = findPreset(presetId);
+    if (!p) return;
+    const items = presetItems(p);
+    const hadQueue = Store.get().queue.length;
+    userPaused = false;
+    birthdayMode = false;
+    clearTimeout(retryTimer); retryTimer = null;
+    clearTimeout(errorSkipTimer); errorSkipTimer = null;
+    consecutiveErrors = 0;
+    shuffleBag = [];
+    lastDefaultVideoId = null;
+    Store.update(function (d) {
+      d.defaultPlaylist = items;
+      d.presetId = p.id;
+      d.plVer = DEFAULT_PLAYLIST_VERSION;
+      d.settings.shuffleDefault = true;
+    }).then(function () {
+      log('분위기 전환: ' + p.name + ' (' + items.length + '곡 · 셔플)' + (reason ? ' · ' + reason : ''));
+      if (!playerReady || !player) {
+        pendingStart = true;
+        setNotice('유튜브 플레이어를 준비하는 중이에요… 준비되면 ' + p.name + ' 분위기로 바로 재생돼요.', '');
+        return;
+      }
+      const s = Store.get();
+      const pick = pickDefault(s);
+      if (!pick) return;
+      startTrack(pick, 'default', '분위기 전환 · ' + p.name);
+      if (hadQueue > 0) {
+        setNotice('🎶 ' + p.name + ' 분위기로 바꿨어요. 대기 중인 신청곡 ' + hadQueue + '곡은 그대로 두었고, 이 곡 다음에 이어서 나와요.', '');
+      } else {
+        setNotice('🎶 ' + p.name + ' 분위기(' + items.length + '곡 · 셔플)로 바로 바꿨어요.', '');
+      }
+    });
+  }
+
+  // 🎂 생일축하 즉시 틀기 — 지금 곡을 끊고 생일축하 노래를 바로 재생, 끝나면 원래 대기열/분위기로 자동 복귀
+  function playBirthdayNow() {
+    if (!playerReady || !player) {
+      setNotice('유튜브 플레이어를 준비하는 중이에요… 잠시 뒤 「🎂 생일축하 즉시 틀기」를 다시 눌러 주세요.', 'warn');
+      return;
+    }
+    userPaused = false;
+    clearTimeout(retryTimer); retryTimer = null;
+    clearTimeout(errorSkipTimer); errorSkipTimer = null;
+    consecutiveErrors = 0;
+    birthdayMode = true;
+    birthdayIndex = 0;
+    startTrack(BIRTHDAY_TRACKS[0], 'birthday', '생일축하 즉시 재생');
+    setNotice('🎂 생일축하 노래를 바로 틀었어요. 끝나면 원래 듣던 대기열/분위기로 자동 복귀해요.', '');
+    render();
   }
 
   function stopWithNotice(text, kind) {
@@ -1119,6 +1448,7 @@
   // 완전 정지 — 어떤 상태에서도 확실히 끊고 대기 상태로 되돌린다.
   function fullStop(reason) {
     userPaused = true;
+    birthdayMode = false;
     clearWatchdog();
     clearTimeout(retryTimer); retryTimer = null;
     clearTimeout(errorSkipTimer); errorSkipTimer = null;
@@ -1190,8 +1520,9 @@
     const badge = $('nowBadge');
     if (current) {
       const isQ = current.source === 'queue';
-      badge.textContent = isQ ? '손님 신청곡' : '매장 기본곡';
-      badge.className = 'badge' + (isQ ? ' amber' : '');
+      const isB = current.source === 'birthday';
+      badge.textContent = isQ ? '손님 신청곡' : (isB ? '🎂 생일축하' : '매장 기본곡');
+      badge.className = 'badge' + (isQ || isB ? ' amber' : '');
       $('nowTitle').textContent = current.title || '제목 미입력 (유튜브 영상)';
       const bits = [];
       if (current.by) bits.push(current.by);
@@ -1221,6 +1552,9 @@
     $('plCount').textContent = s.defaultPlaylist.length + '곡';
     renderPlaylist(s.defaultPlaylist);
 
+    // 분위기 프리셋 칩 · 생일축하 버튼 상태
+    renderMoodUi(s);
+
     // QR 주소 칸
     const qrInput = $('qrUrlInput');
     if (document.activeElement !== qrInput) qrInput.value = s.settings.qrUrl || '';
@@ -1228,6 +1562,30 @@
     if (qrUrl !== lastQrShown) {
       lastQrShown = qrUrl;
       setQrImage(qrUrl);
+    }
+  }
+
+  function renderMoodUi(s) {
+    const grid = $('presetGrid');
+    if (grid) {
+      const cur = s.presetId || '';
+      Array.prototype.forEach.call(grid.children, function (btn) {
+        const on = btn.getAttribute('data-preset-id') === cur;
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    const now = $('presetNow');
+    if (now) {
+      const p = findPreset(s.presetId || '');
+      const shuf = !!(s.settings && s.settings.shuffleDefault);
+      if (p) now.textContent = '지금 분위기: ' + p.name + ' · ' + s.defaultPlaylist.length + '곡' + (shuf ? ' · 셔플' : '');
+      else now.textContent = '지금 목록: 직접 편집한 목록 · ' + s.defaultPlaylist.length + '곡' + (shuf ? ' · 셔플' : '');
+    }
+    const bd = $('birthdayBtn');
+    if (bd) {
+      bd.classList.toggle('on', birthdayMode);
+      bd.setAttribute('aria-pressed', birthdayMode ? 'true' : 'false');
     }
   }
 
@@ -1534,6 +1892,36 @@
       log('셔플 ' + (!on ? '켜짐' : '꺼짐'));
     });
 
+    // 분위기 프리셋 칩 6개 (PRESETS에서 만든다)
+    const pgrid = $('presetGrid');
+    pgrid.textContent = '';
+    PRESETS.forEach(function (p) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'preset-chip';
+      b.setAttribute('data-preset-id', p.id);
+      b.setAttribute('aria-pressed', 'false');
+      const n = document.createElement('span');
+      n.className = 'pc-name';
+      n.textContent = p.name;
+      const c = document.createElement('span');
+      c.className = 'pc-count';
+      c.textContent = p.songs.length + '곡';
+      b.appendChild(n);
+      b.appendChild(c);
+      pgrid.appendChild(b);
+    });
+    pgrid.addEventListener('click', function (ev) {
+      const btn = ev.target.closest ? ev.target.closest('button[data-preset-id]') : null;
+      if (!btn) return;
+      applyPreset(btn.getAttribute('data-preset-id'), '직접 선택');
+    });
+
+    // 🎂 생일축하 즉시 틀기
+    $('birthdayBtn').addEventListener('click', function () {
+      playBirthdayNow();
+    });
+
     // 대기열 조작 (↑ ↓ ✕)
     $('queueList').addEventListener('click', function (ev) {
       const btn = ev.target.closest ? ev.target.closest('button[data-act]') : null;
@@ -1562,15 +1950,21 @@
       Store.update(function (d) {
         const i = d.defaultPlaylist.findIndex(function (q) { return q.id === id; });
         if (i < 0) return false;
+        let changed = false;
         if (act === 'up' && i > 0) {
           const tmp = d.defaultPlaylist[i - 1]; d.defaultPlaylist[i - 1] = d.defaultPlaylist[i]; d.defaultPlaylist[i] = tmp;
+          changed = true;
         } else if (act === 'down' && i < d.defaultPlaylist.length - 1) {
           const tmp = d.defaultPlaylist[i + 1]; d.defaultPlaylist[i + 1] = d.defaultPlaylist[i]; d.defaultPlaylist[i] = tmp;
+          changed = true;
         } else if (act === 'del') {
           const removed = d.defaultPlaylist[i];
           d.defaultPlaylist.splice(i, 1);
+          changed = true;
           log('기본곡 뺌: ' + (removed.title || removed.videoId));
         }
+        // 목록을 손으로 고치면 더 이상 프리셋 그대로가 아니므로 '직접 편집한 목록'으로 표시한다
+        if (changed && d.presetId) d.presetId = '';
       });
     });
 
@@ -1626,6 +2020,7 @@
       Store.update(function (d) {
         if (d.defaultPlaylist.length >= MAX_PLAYLIST) return false;
         d.defaultPlaylist.push(item);
+        if (d.presetId) d.presetId = '';
       }).then(function (next) {
         if (!next) { setPlHint('기본 플레이리스트에 넣지 못했어요.', 'error'); return; }
         $('plUrl').value = '';
@@ -1697,7 +2092,7 @@
     bindUi();
     renderLog();
     updateWakeBtn();
-    if (migratedFromLegacy) log('기본곡을 이문세 대표곡 15곡으로 자동 교체했어요');
+    if (migratedFromLegacy) log('기본곡을 새 이문세 프리셋(25곡 · 셔플)으로 자동 교체했어요');
 
     apiWatchdog = setTimeout(function () {
       if (!playerReady) {
