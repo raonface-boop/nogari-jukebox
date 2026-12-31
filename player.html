@@ -184,6 +184,33 @@
   .notice.warn { background: #fef08a; }
   .notice.error { border-color: var(--danger); color: #9b1c1c; background: #fdecec; }
 
+  /* ── 페이지 다시 열림 · 다른 창 재생 안내 배너(상단) ───────────── */
+  .resume-wrap { max-width: 1180px; margin: 0 auto; padding: 14px 16px 0; }
+  .resume-banner {
+    display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap;
+    padding: 14px 16px; border-radius: var(--radius);
+    background: var(--yellow); border: 3px solid var(--blue-deep); box-shadow: var(--shadow);
+    color: var(--blue-deep);
+  }
+  .resume-banner .rb-icon { flex: none; font-size: 30px; line-height: 1; }
+  .resume-banner .rb-body { flex: 1 1 200px; min-width: 0; }
+  .resume-banner .rb-title { font-size: 19px; font-weight: 900; letter-spacing: -.02em; line-height: 1.25; }
+  .resume-banner .rb-desc { margin-top: 4px; font-size: 13.5px; font-weight: 700; line-height: 1.45; color: #1c2f6b; }
+  .resume-banner .rb-acts { flex: 1 1 100%; display: flex; gap: 8px; }
+  .resume-banner .rb-btn {
+    flex: 1; min-height: 54px; padding: 0 18px; border-radius: 14px;
+    border: 2px solid var(--blue-deep); background: var(--paper); color: var(--blue-deep);
+    font-size: 16px; font-weight: 900; letter-spacing: -.01em; white-space: nowrap;
+    box-shadow: 2px 2px 0 var(--blue-deep);
+  }
+  .resume-banner .rb-btn.primary { background: var(--blue); color: #fff; }
+  .resume-banner .rb-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--blue-deep); }
+  @media (min-width: 720px) {
+    .resume-banner .rb-acts { flex: 0 0 auto; }
+    .resume-banner .rb-btn { flex: none; }
+  }
+  @media (min-width: 980px) { .resume-wrap { padding: 16px 22px 0; } }
+
   /* ── 패널 ──────────────────────────────────────────────────────── */
   .panel-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; color: var(--blue); }
   .count { font-size: 12.5px; font-weight: 800; color: var(--blue); white-space: nowrap; }
@@ -349,6 +376,20 @@
     <span id="statusPill" class="pill">준비 중</span>
   </div>
 </header>
+
+<div class="resume-wrap">
+  <div id="resumeBanner" class="resume-banner" role="alert" hidden>
+    <div class="rb-icon" aria-hidden="true">📻</div>
+    <div class="rb-body">
+      <div class="rb-title">다른 창에서 재생 중일 수 있어요</div>
+      <div class="rb-desc" id="resumeBannerDesc"></div>
+    </div>
+    <div class="rb-acts">
+      <button id="resumeNowBtn" class="rb-btn primary" type="button">▶ 이어서 재생하기</button>
+      <button id="resumeCloseBtn" class="rb-btn" type="button">닫기</button>
+    </div>
+  </div>
+</div>
 
 <main class="layout">
   <div class="col-main">
@@ -806,6 +847,7 @@
     let refreshSeq = 0;
     let sse = null;
     const pongWaiters = [];   // 같은 브라우저의 다른 플레이어 탭 생존 확인용
+    let takeoverHandler = null;   // 다른 창이 '이어서 재생하기'로 이어받을 때 이 창의 소리를 멈추는 콜백
 
     try { channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(CHANNEL_NAME) : null; }
     catch (e) { channel = null; }
@@ -1046,6 +1088,11 @@
       channel.onmessage = function (ev) {
         const msg = ev.data;
         if (!msg) return;
+        // 다른 창에서 「이어서 재생하기」로 이어받음 — 이 창은 소리를 멈춘다
+        if (msg.type === 'takeover' && msg.from !== TAB_ID) {
+          try { if (takeoverHandler) takeoverHandler(msg); } catch (e) {}
+          return;
+        }
         // 다른 플레이어 탭이 살아 있는지 확인(ping → pong)
         if (msg.type === 'ping' && msg.from !== TAB_ID) {
           try { channel.postMessage({ type: 'pong', from: TAB_ID }); } catch (e) {}
@@ -1060,6 +1107,13 @@
         if (accept(normalize(msg.state))) { write(cache); emit('broadcast'); }
       };
     }
+
+    // 다른 플레이어 창에 '이어받기' 신호를 보낸다 (그 창들은 소리를 멈추고 nowPlaying은 유지)
+    function notifyTakeover() {
+      try { if (channel) channel.postMessage({ type: 'takeover', from: TAB_ID }); } catch (e) {}
+    }
+
+    function onTakeover(fn) { takeoverHandler = fn; }
 
     // 다른 플레이어 탭이 waitMs 안에 pong을 보내면 true, 없으면 false
     function pingOthers(waitMs) {
@@ -1116,7 +1170,7 @@
     return {
       get: get, update: update, subscribe: subscribe, onStatus: onStatus,
       refresh: refreshRemote, remote: function () { return remoteReachable; },
-      pingOthers: pingOthers
+      pingOthers: pingOthers, notifyTakeover: notifyTakeover, onTakeover: onTakeover
     };
   })();
 
@@ -1673,6 +1727,10 @@
   let birthdayMode = false;       // 🎂 생일축하 곡 재생 중 — 끝나면(또는 오류 시) 원래 대기열/분위기로 복귀
   let birthdayIndex = 0;          // 생일곡 목록에서 지금 시도 중인 순번
 
+  // 페이지가 새로 열렸을 때(아이콘 재탭 등) 이전에 재생 중이던 곡을 «이어서 재생하기»로 되살리기 위한 보관
+  let resumeCandidate = null;     // 상단 배너의 「이어서 재생하기」가 재생할 곡 스냅샷
+  let pendingResume = null;       // 플레이어 준비 전에 눌렀을 때 준비되면 재생할 곡
+
   let wakeLock = null;
   let wakeWanted = false;
 
@@ -1917,6 +1975,41 @@
   }
 
   /* =====================================================================
+   * 4-4. 페이지 다시 열림 · 다른 창 재생 중 안내 배너 (아이콘 재탭으로 인한 끊김 방지)
+   * ===================================================================== */
+  function showResumeBanner(track, otherTabAlive) {
+    const el = $('resumeBanner');
+    const desc = $('resumeBannerDesc');
+    if (!el || !desc) return;
+    const label = (track && track.title) ? ('「' + track.title + '」') : '노래';
+    desc.textContent = otherTabAlive
+      ? (label + '이(가) 다른 창에서 재생 중이에요. 이 창에서 이어받으려면 「이어서 재생하기」를 누르세요. 원래 창의 소리는 자동으로 멈춰요.')
+      : (label + '이(가) 재생 중이었는데 창이 새로 열려 멈췄어요. 「이어서 재생하기」를 누르면 그 곡부터 이어서 틀어요.');
+    el.hidden = false;
+  }
+
+  function hideResumeBanner() {
+    const el = $('resumeBanner');
+    if (el) el.hidden = true;
+  }
+
+  function resumeFromBanner() {
+    const t = resumeCandidate;
+    hideResumeBanner();
+    resumeCandidate = null;
+    if (!t) return;
+    log('▶ 이어서 재생하기: ' + (t.title || t.videoId));
+    // 다른 창에서 재생 중이었다면 그 창의 소리를 멈추게 한다 (nowPlaying은 startTrack이 새로 씀)
+    Store.notifyTakeover();
+    if (!playerReady || !player) {
+      pendingResume = t;
+      setNotice('유튜브 플레이어를 준비하는 중이에요… 준비되면 「이어서 재생하기」로 그 곡을 이어서 틀어요.', '');
+      return;
+    }
+    startTrack(t, t.source || 'default', '이어서 재생하기(페이지 다시 열림)');
+  }
+
+  /* =====================================================================
    * 5. 유튜브 IFrame Player API
    * ===================================================================== */
   window.onYouTubeIframeAPIReady = function () {
@@ -1953,6 +2046,12 @@
     playerReady = true;
     log('유튜브 플레이어 준비 완료');
     render();
+    if (pendingResume) {
+      const t = pendingResume;
+      pendingResume = null;
+      startTrack(t, t.source || 'default', '이어서 재생하기(플레이어 준비 후)');
+      return;
+    }
     if (pendingStart) {
       pendingStart = false;
       beginPlayback();
@@ -2208,6 +2307,9 @@
   // source: 'queue'(손님 신청곡) | 'default'(분위기·기본 목록) | 'birthday'(🎂 생일축하)
   function startTrack(pick, source, reason) {
     if (!pick) return;
+    hideResumeBanner();
+    resumeCandidate = null;
+    pendingResume = null;
     current = { videoId: pick.videoId, title: pick.title || '', by: pick.by || '', source: source };
     if (source === 'default') lastDefaultVideoId = pick.videoId;
     if (source === 'queue' || source === 'radio' || source === 'birthday') rememberRecent(pick.videoId);
@@ -2246,6 +2348,7 @@
   function applyPreset(presetId, reason) {
     const p = findPreset(presetId);
     if (!p) return;
+    pendingResume = null;
     const items = presetItems(p);
     const hadQueue = Store.get().queue.length;
     exitRadio('분위기 전환 · ' + p.name);
@@ -2282,6 +2385,7 @@
 
   // 🎂 생일축하 즉시 틀기 — 지금 곡을 끊고 생일축하 노래를 바로 재생, 끝나면 원래 대기열/분위기로 자동 복귀
   function playBirthdayNow() {
+    pendingResume = null;
     if (!playerReady || !player) {
       setNotice('유튜브 플레이어를 준비하는 중이에요… 잠시 뒤 「🎂 생일축하 즉시 틀기」를 다시 눌러 주세요.', 'warn');
       return;
@@ -2316,6 +2420,9 @@
     exitRadio('완전 정지');
     userPaused = true;
     birthdayMode = false;
+    resumeCandidate = null;
+    pendingResume = null;
+    hideResumeBanner();
     clearWatchdog();
     clearEndFallback();
     clearTimeout(retryTimer); retryTimer = null;
@@ -2339,6 +2446,7 @@
   }
 
   function beginPlayback() {
+    pendingResume = null;
     if (!playerReady || !player) {
       pendingStart = true;
       setNotice('유튜브 플레이어를 준비하는 중이에요…', '');
@@ -3033,20 +3141,61 @@
     saveDiagLog();
     bindDiagEvents();
 
+    // 다른 창에서 「이어서 재생하기」로 이어받으면 이 창의 소리만 멈춘다 (nowPlaying은 그대로 둠)
+    Store.onTakeover(function () {
+      log('🔄 다른 창에서 이어받음 — 이 창의 소리를 멈춥니다');
+      clearWatchdog();
+      clearEndFallback();
+      clearTimeout(retryTimer); retryTimer = null;
+      clearTimeout(errorSkipTimer); errorSkipTimer = null;
+      loadToken++;
+      userPaused = true;
+      isPlaying = false;
+      loading = false;
+      lastKnownState = -1;
+      current = null;
+      resumeCandidate = null;
+      pendingResume = null;
+      hideResumeBanner();
+      try { if (player) player.pauseVideo(); } catch (e) {}
+      setMediaPlaybackState('none');
+      clearMediaMetadata();
+      setNotice('다른 창에서 이어서 재생 중이에요. 이 창에서는 소리가 나지 않아요.', '');
+      render();
+    });
+
     // 플레이어 탭은 소리를 내는 유일한 창구 — 열릴 때 이전 세션의 '재생 중' 표시를 지운다.
     // (두 번째 플레이어 탭을 같이 열면 서로 소리가 겹치니 한 탭만 열어 주세요.)
     // 단, 다른 플레이어 탭이 방금까지 살아 있었으면 그 탭이 쓰던 재생 표시는 덮어쓰지 않는다.
+    // 그리고 nowPlaying이 살아 있었다면(다른 창 재생 중 또는 아이콘 재탭으로 창이 새로 열림)
+    // 화면 상단에 「다른 창에서 재생 중일 수 있어요」 / 「▶ 이어서 재생하기」 배너를 띄운다.
     Store.pingOthers(350).then(function (otherTabAlive) {
       if (otherTabAlive) {
         log('다른 플레이어 탭이 열려 있어 이전 세션 재생 표시 유지');
-        return null;
+        let aliveNow = null;
+        return Store.update(function (d) {
+          aliveNow = d.nowPlaying || null;
+          return false;   // 상태는 바꾸지 않고 최신 nowPlaying만 확인
+        }).then(function () {
+          if (aliveNow) {
+            resumeCandidate = aliveNow;
+            showResumeBanner(aliveNow, true);
+            log('다른 창 재생 중 — 상단에 이어서 재생하기 배너 표시: ' + (aliveNow.title || aliveNow.videoId));
+          }
+          return null;
+        });
       }
       let cleared = null;
       return Store.update(function (d) {
         cleared = d.nowPlaying || null;
         d.nowPlaying = null;
       }).then(function () {
-        if (cleared) log('이전 세션 재생 상태 초기화' + (cleared.title ? ' — ' + cleared.title : ''));
+        if (cleared) {
+          log('이전 세션 재생 상태 초기화' + (cleared.title ? ' — ' + cleared.title : ''));
+          resumeCandidate = cleared;
+          showResumeBanner(cleared, false);
+          log('페이지 다시 열림 — 상단에 이어서 재생하기 배너 표시: ' + (cleared.title || cleared.videoId));
+        }
       });
     });
 
@@ -3055,6 +3204,14 @@
       log(ok ? 'Firebase 실시간 연결됨 (손님 신청곡 자동 수신)' : 'Firebase 연결 끊김 — 이 기기에만 저장 중');
     });
     bindUi();
+    const resumeBtn = $('resumeNowBtn');
+    if (resumeBtn) resumeBtn.addEventListener('click', resumeFromBanner);
+    const resumeCloseBtn = $('resumeCloseBtn');
+    if (resumeCloseBtn) resumeCloseBtn.addEventListener('click', function () {
+      resumeCandidate = null;
+      hideResumeBanner();
+      log('이어서 재생하기 배너 닫음');
+    });
     setupMediaSession();
     renderLog();
     updateWakeBtn();

@@ -7,8 +7,11 @@
  *    QR 생성 API 등 외부 출처 요청은 절대 가로채지 않고 그대로 통과시킨다.
  *  - network-first: 항상 네트워크에서 최신 파일을 받아(HTTP 캐시는 no-cache로 재검증)
  *    player.html이 낡은 버전에 묶이지 않게 한다. 네트워크가 없을 때만 캐시로 대신 응답한다.
+ *  - 알림 클릭(notificationclick) 시 새 창을 열지 않고 이미 열려 있는 주크박스 창을 포커스한다.
+ *    (manifest.json 의 launch_handler client_mode: focus-existing 과 함께, 아이콘·알림 재탭 때
+ *     재생 중인 창이 새로 로드되며 노래가 끊기는 일을 막는 안전망)
  */
-const CACHE_NAME = 'nogari-jukebox-v4';
+const CACHE_NAME = 'nogari-jukebox-v5';
 const SCOPE_PATH = new URL('./', self.location.href).pathname; // 예: /nogari-jukebox/
 const CORE_ASSETS = [
   './',
@@ -47,6 +50,31 @@ self.addEventListener('activate', function (event) {
       return self.clients.claim();
     })
   );
+});
+
+// 이미 열려 있는 주크박스 창(scope 안)을 찾아 포커스한다. 없으면 새 창을 연다.
+function focusExistingClient() {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      let inScope = false;
+      try { inScope = (new URL(c.url).pathname.indexOf(SCOPE_PATH) === 0); } catch (e) { inScope = false; }
+      if (!inScope) continue;
+      try {
+        if (typeof c.focus === 'function') return c.focus().then(function () { return c; });
+      } catch (e) {}
+      try {
+        if (typeof c.navigate === 'function') return c.navigate(c.url).then(function () { return c; });
+      } catch (e) {}
+    }
+    if (self.clients.openWindow) return self.clients.openWindow('./player.html');
+    return null;
+  });
+}
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  event.waitUntil(focusExistingClient());
 });
 
 self.addEventListener('fetch', function (event) {

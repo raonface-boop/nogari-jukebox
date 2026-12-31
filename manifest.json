@@ -1,4 +1,5 @@
 {
+  "id": "./player.html",
   "name": "노가리집 주크박스",
   "short_name": "주크박스",
   "description": "서부시장 노가리집 매장 플레이어 — 손님 신청곡과 기본 플레이리스트를 이어서 재생합니다.",
@@ -6,6 +7,9 @@
   "start_url": "./player.html",
   "scope": "./",
   "display": "standalone",
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
   "background_color": "#fbf7ee",
   "theme_color": "#1d4ed8",
   "icons": [
