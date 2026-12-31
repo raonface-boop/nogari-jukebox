@@ -87,18 +87,21 @@
   label.f { display: block; margin: 15px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
   label.f:first-of-type { margin-top: 2px; }
   .opt { font-weight: 500; color: var(--faint); }
-  input[type="url"], input[type="text"] {
+  input[type="url"], input[type="text"], input[type="search"] {
     width: 100%; min-height: 50px; padding: 12px 14px;
     font-size: 16px; font-family: inherit; color: var(--text);
     background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 12px;
     outline: none; appearance: none; -webkit-appearance: none;
   }
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
   input::placeholder { color: var(--faint); }
   input:focus { border-color: var(--amber-line); box-shadow: 0 0 0 3px var(--amber-soft); }
   .row { display: flex; gap: 8px; }
   .row input { flex: 1; min-width: 0; }
   .hint { min-height: 19px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
   .hint.ok { color: var(--amber); }
+  .hint.error { color: #f0a08d; }
 
   button {
     font-family: inherit; cursor: pointer; touch-action: manipulation;
@@ -111,10 +114,18 @@
     font-size: 14px; font-weight: 700; white-space: nowrap;
   }
   .ghost:active { background: var(--line); }
-  .primary {
-    width: 100%; min-height: 58px; margin-top: 20px; border: none; border-radius: 14px;
+  .go {
+    flex: none; min-height: 50px; padding: 0 20px; border: none; border-radius: 12px;
     background: linear-gradient(180deg, #ffc867, #f2a93b);
-    color: #201506; font-size: 18px; font-weight: 900; letter-spacing: -0.01em;
+    color: #201506; font-size: 16px; font-weight: 900; white-space: nowrap;
+    box-shadow: 0 6px 16px rgba(242, 170, 60, .16), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  .go:active { transform: translateY(1px); filter: brightness(.96); }
+  .go:disabled { opacity: .55; cursor: default; transform: none; }
+  .primary {
+    width: 100%; min-height: 54px; margin-top: 16px; border: none; border-radius: 14px;
+    background: linear-gradient(180deg, #ffc867, #f2a93b);
+    color: #201506; font-size: 17px; font-weight: 900; letter-spacing: -0.01em;
     box-shadow: 0 8px 22px rgba(242, 170, 60, .18), inset 0 1px 0 rgba(255, 255, 255, .35);
   }
   .primary:active { transform: translateY(1px); filter: brightness(.96); }
@@ -122,6 +133,61 @@
   .msg { min-height: 20px; margin-top: 10px; font-size: 14px; font-weight: 700; }
   .msg.error { color: #f0a08d; }
   .msg.ok { color: var(--ok); }
+
+  /* 검색 결과 카드 */
+  .results { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+  .results:empty { margin-top: 0; }
+  .rcard {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    padding: 9px; margin: 0; text-align: left;
+    background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 13px;
+    color: var(--text); font-size: 14px;
+  }
+  .rcard:active { background: var(--line); border-color: var(--amber-line); }
+  .rcard:disabled { opacity: .55; cursor: default; }
+  .rthumb {
+    position: relative; flex: none; width: clamp(94px, 28vw, 122px); aspect-ratio: 16 / 9;
+    border-radius: 9px; overflow: hidden; background: #000;
+  }
+  .rthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rdur {
+    position: absolute; right: 4px; bottom: 4px; padding: 1px 5px; border-radius: 5px;
+    background: rgba(0, 0, 0, .78); color: #fff; font-size: 11px; font-weight: 700;
+    font-variant-numeric: tabular-nums; line-height: 1.35;
+  }
+  .rinfo { flex: 1; min-width: 0; display: block; }
+  .rtitle {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    font-size: 14.5px; font-weight: 800; line-height: 1.35; letter-spacing: -0.01em;
+  }
+  .rchan {
+    display: block; margin-top: 3px; font-size: 12px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .rbadges { display: block; margin-top: 5px; }
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 99px;
+    font-size: 10.5px; font-weight: 800; color: var(--amber);
+    background: var(--amber-soft); border: 1px solid var(--amber-line);
+  }
+  .rapply {
+    flex: none; align-self: stretch; display: grid; place-items: center;
+    min-width: 54px; padding: 0 11px; border-radius: 10px;
+    background: linear-gradient(180deg, #ffc867, #f2a93b);
+    color: #201506; font-size: 15px; font-weight: 900;
+  }
+
+  /* 직접 링크 접이식 */
+  details.direct { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 6px; }
+  details.direct > summary {
+    cursor: pointer; list-style: none; padding: 8px 2px;
+    font-size: 13.5px; font-weight: 700; color: var(--muted);
+  }
+  details.direct > summary::-webkit-details-marker { display: none; }
+  details.direct > summary::before { content: "▸ "; }
+  details.direct[open] > summary::before { content: "▾ "; }
+  details.direct > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 6px; }
+  .direct-body { padding-top: 2px; }
 
   /* 대기열 */
   .queue { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -172,7 +238,7 @@
 <main class="wrap">
   <header class="top">
     <div class="brand"><span class="dot" aria-hidden="true"></span>서부시장 노가리집 <span class="sep">·</span> 신청곡</div>
-    <p class="sub">듣고 싶은 노래를 넣어 주세요. 신청한 순서대로 이어서 나와요.</p>
+    <p class="sub">듣고 싶은 노래 제목을 찾아서 눌러 주세요. 신청한 순서대로 이어서 나와요.</p>
   </header>
 
   <section class="card now" aria-live="polite">
@@ -183,23 +249,39 @@
     <div class="now-meta" id="nowMeta">가게에서 음악을 켜면 여기에 표시돼요.</div>
   </section>
 
-  <section class="card" aria-labelledby="formTitle">
-    <h2 id="formTitle" class="sr-only">신청곡 넣기</h2>
-    <label class="f" for="url">유튜브 링크</label>
+  <section class="card" aria-labelledby="searchTitle">
+    <h2 id="searchTitle" class="sr-only">노래 찾아 신청하기</h2>
+    <label class="f" for="query">노래 제목 <span class="opt">(가수 이름을 함께 넣어도 돼요)</span></label>
     <div class="row">
-      <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="youtu.be/… 또는 유튜브 주소">
-      <button type="button" id="pasteBtn" class="ghost">붙여넣기</button>
+      <input id="query" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="예: 널 보낸 후에">
+      <button type="button" id="searchBtn" class="go">검색</button>
     </div>
-    <div id="titleHint" class="hint" aria-live="polite"></div>
+    <div id="searchHint" class="hint" aria-live="polite"></div>
 
-    <label class="f" for="memo">노래 제목 <span class="opt">(선택 · 링크를 넣으면 자동으로 채워요)</span></label>
-    <input id="memo" type="text" maxlength="80" autocomplete="off" placeholder="예: 임영웅 사랑은 늘 도망가">
-
-    <label class="f" for="who">테이블 / 닉네임 <span class="opt">(선택)</span></label>
+    <label class="f" for="who">테이블 / 닉네임 <span class="opt">(선택 · 이 기기에 기억해 둬요)</span></label>
     <input id="who" type="text" maxlength="20" autocomplete="off" placeholder="예: 3번 테이블, 홍길동">
 
-    <button type="button" id="submitBtn" class="primary">신청곡 넣기</button>
-    <div id="formMsg" class="msg" role="status" aria-live="polite"></div>
+    <div id="applyMsg" class="msg" role="status" aria-live="polite"></div>
+
+    <div id="results" class="results"></div>
+
+    <details class="direct" id="directBox">
+      <summary>🔗 유튜브 링크로 직접 신청하기</summary>
+      <div class="direct-body">
+        <label class="f" for="url">유튜브 링크</label>
+        <div class="row">
+          <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="youtu.be/… 또는 유튜브 주소">
+          <button type="button" id="pasteBtn" class="ghost">붙여넣기</button>
+        </div>
+        <div id="titleHint" class="hint" aria-live="polite"></div>
+
+        <label class="f" for="memo">노래 제목 <span class="opt">(선택 · 링크를 넣으면 자동으로 채워요)</span></label>
+        <input id="memo" type="text" maxlength="80" autocomplete="off" placeholder="예: 임영웅 사랑은 늘 도망가">
+
+        <button type="button" id="submitBtn" class="primary">이 링크로 신청하기</button>
+        <div id="formMsg" class="msg" role="status" aria-live="polite"></div>
+      </div>
+    </details>
   </section>
 
   <section class="card" aria-labelledby="queueTitle">
@@ -224,6 +306,8 @@
   const TAB_ID = 'g_' + Math.random().toString(36).slice(2, 9);
   const VID_RE = /^[A-Za-z0-9_-]{11}$/;
   const MAX_QUEUE = 30;
+  const WHO_KEY = 'nogari_who_v1';
+  const QUERY_KEY = 'nogari_query_v1';
 
   // 매장 기본 플레이리스트 초기 목록 (player.html과 같은 목록이어야 함 — 첫 실행 때만 쓰임)
   // 이문세 공식 음원(Lee Moon Sae - Topic 채널) 단곡 15곡. 메들리·모음집·라이브 아님.
@@ -244,6 +328,7 @@
     { videoId: 'b0M56kvLuXs', title: '이문세 – 빗속에서' },
     { videoId: 'pWCM5GA6DiY', title: '이문세 – 애수' }
   ];
+  const DEFAULT_PLAYLIST_VERSION = 2;   // player.html과 동일
 
   /* =====================================================================
    * 1. 상태 모양 / 정리
@@ -251,6 +336,7 @@
   function defaultState() {
     return {
       v: 1,
+      plVer: DEFAULT_PLAYLIST_VERSION,
       rev: 0,
       updatedAt: 0,
       queue: [],
@@ -286,6 +372,7 @@
     const base = defaultState();
     return {
       v: 1,
+      plVer: Number(raw.plVer) || DEFAULT_PLAYLIST_VERSION,
       rev: Number(raw.rev) || 0,
       updatedAt: Number(raw.updatedAt) || 0,
       queue: (Array.isArray(raw.queue) ? raw.queue : []).map(cleanItem).filter(Boolean).slice(0, 100),
@@ -300,17 +387,33 @@
     };
   }
 
+  // guest.html은 기본곡 목록을 바꾸지 않는다 (player.html이 마이그레이션 담당)
+  function migrateDefaultPlaylist() { return false; }
+
   /* =====================================================================
-   * 2. 저장소 어댑터 (지금은 같은 브라우저의 localStorage + BroadcastChannel)
+   * 2. 저장소 어댑터 — Firebase Realtime Database 실시간 동기화
    *    API: Store.get() / Store.update(fn) → Promise<state|null> / Store.subscribe(fn)
+   *    - 원격: REST(GET/PUT + ETag 조건부 쓰기) + SSE(EventSource) 실시간 구독
+   *    - 실패 시: 같은 브라우저의 localStorage + BroadcastChannel 로 안전하게 폴백
    * ===================================================================== */
+  const FIREBASE_URL = 'https://nogari-jukebox-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const REMOTE_PATH = 'jukebox';
+  const REMOTE_URL = FIREBASE_URL + '/' + REMOTE_PATH + '.json';
+
   const Store = (function () {
-    // TODO: Firebase 연결 시 이 부분 교체
-    //  - 아래 "로컬 모드" 블록을 지우고 README의 "Firebase Realtime Database로 바꾸기" 코드로 바꾸면
-    //    get / update / subscribe 세 가지만 그대로 유지되어 화면 코드는 손댈 필요가 없다.
-    let channel = null;
     const listeners = [];
+    const statusListeners = [];
+    let channel = null;
     let cache = null;
+    let etag = null;
+    let readyDone = false;
+    let readyResolve = null;
+    const readyPromise = new Promise(function (resolve) { readyResolve = resolve; });
+    let remoteReachable = true;
+    let pendingPush = false;
+    let refreshTimer = null;
+    let refreshSeq = 0;
+    let sse = null;
 
     try { channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(CHANNEL_NAME) : null; }
     catch (e) { channel = null; }
@@ -328,7 +431,11 @@
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (!raw) return null;
-        return normalize(JSON.parse(raw));
+        const st = normalize(JSON.parse(raw));
+        if (st && migrateDefaultPlaylist(st)) {
+          try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+        }
+        return st;
       } catch (e) { return null; }
     }
 
@@ -352,23 +459,148 @@
       });
     }
 
+    function emitStatus() {
+      statusListeners.forEach(function (fn) {
+        try { fn(remoteReachable); } catch (e) {}
+      });
+    }
+
     function accept(s) {
       if (!s || !isNewer(s, cache)) return false;
       cache = s;
       return true;
     }
 
+    function broadcast() {
+      try { if (channel) channel.postMessage({ type: 'state', from: TAB_ID, state: cache }); } catch (e) {}
+    }
+
+    function commitLocal(next, src) {
+      cache = next;
+      write(next);
+      broadcast();
+      emit(src || 'self');
+      return next;
+    }
+
+    function markReady() {
+      if (readyDone) return;
+      readyDone = true;
+      try { readyResolve(); } catch (e) {}
+    }
+
+    function setReachable(ok) {
+      if (remoteReachable === ok) return;
+      remoteReachable = ok;
+      emitStatus();
+    }
+
+    function timedFetch(url, opts, ms) {
+      if (typeof AbortController === 'undefined') return fetch(url, opts);
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, ms || 8000);
+      const o = {};
+      for (const k in opts) { if (Object.prototype.hasOwnProperty.call(opts, k)) o[k] = opts[k]; }
+      o.signal = ctrl.signal;
+      return fetch(url, o).then(function (res) {
+        clearTimeout(timer);
+        return res;
+      }, function (err) {
+        clearTimeout(timer);
+        throw err;
+      });
+    }
+
+    // ── 원격 읽기 (ETag 포함) ────────────────────────────────────────
+    function refreshRemote() {
+      const mySeq = ++refreshSeq;
+      return timedFetch(REMOTE_URL, {
+        method: 'GET', cache: 'no-store',
+        headers: { 'X-Firebase-ETag': 'true' }
+      }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const et = res.headers.get('ETag') || null;
+        return res.text().then(function (txt) { return { et: et, txt: txt }; });
+      }).then(function (r) {
+        if (mySeq !== refreshSeq) return cache;   // 더 새로운 새로고침이 뒤이어 시작됨
+        setReachable(true);
+        if (r.et) etag = r.et;
+        let raw = null;
+        try { raw = JSON.parse(r.txt); } catch (e) { raw = null; }
+        const st = normalize(raw);
+        if (st && accept(st)) {
+          write(cache);
+          broadcast();
+          emit('remote');
+        }
+        markReady();
+        if (pendingPush) {
+          pendingPush = false;
+          if (!st || isNewer(cache, st)) return pushCache();
+        }
+        return cache;
+      }).catch(function () {
+        if (mySeq === refreshSeq) setReachable(false);
+        markReady();
+        return null;
+      });
+    }
+
+    function scheduleRefresh(ms) {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(function () { refreshRemote(); }, ms || 150);
+    }
+
+    // ── 원격 쓰기: ETag 조건부 PUT ──────────────────────────────────
+    // 다른 기기가 먼저 바꿨으면 412 → 최신 상태를 다시 읽고 변경을 다시 적용한다.
+    function putRemote(draft) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (etag) headers['if-match'] = etag;
+      return timedFetch(REMOTE_URL, {
+        method: 'PUT', cache: 'no-store', headers: headers, body: JSON.stringify(draft)
+      }).then(function (res) {
+        if (res.status === 412) {
+          const e = new Error('conflict');
+          e.conflict = true;
+          throw e;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.text();
+      });
+    }
+
+    function fetchEtag() {
+      return timedFetch(REMOTE_URL, {
+        method: 'GET', cache: 'no-store',
+        headers: { 'X-Firebase-ETag': 'true' }
+      }).then(function (res) {
+        if (!res.ok) return null;
+        const et = res.headers.get('ETag');
+        if (et) etag = et;
+        return res.text();
+      }).then(function () { return cache; }, function () { return cache; });
+    }
+
+    function pushCache() {
+      return putRemote(cache).then(function () {
+        return fetchEtag();
+      }).catch(function () { /* 충돌·실패 시 다음 새로고침에서 원격 상태를 따른다 */ });
+    }
+
     function get() { return cache; }
 
     function update(mutator) {
+      return readyPromise.then(function () { return tryUpdate(mutator, 1); });
+    }
+
+    function tryUpdate(mutator, attempt) {
       // 항상 저장소의 최신 값을 다시 읽어서 적용 (다른 탭이 먼저 쓴 내용을 덮어쓰지 않도록)
-      const latest = read();
-      const base = (latest && isNewer(latest, cache)) ? latest : cache;
+      const local = read();
+      const base = (local && isNewer(local, cache)) ? local : cache;
       let draft;
       try {
         draft = JSON.parse(JSON.stringify(base));
         if (mutator(draft) === false) {
-          cache = base;
           emit('self');
           return Promise.resolve(null);
         }
@@ -378,11 +610,28 @@
       }
       draft.rev = (Number(base.rev) || 0) + 1;
       draft.updatedAt = Date.now();
-      write(draft);
-      cache = draft;
-      try { if (channel) channel.postMessage({ type: 'state', from: TAB_ID, state: draft }); } catch (e) {}
-      emit('self');
-      return Promise.resolve(draft);
+
+      if (!remoteReachable) {
+        // 연결이 끊긴 상태 — 로컬에만 저장해 두고, 다음에 연결되면 밀어 올린다
+        pendingPush = true;
+        return Promise.resolve(commitLocal(draft, 'self'));
+      }
+
+      return putRemote(draft).then(function () {
+        commitLocal(draft, 'self');
+        return fetchEtag();
+      }).catch(function (err) {
+        if (err && err.conflict) {
+          return refreshRemote().then(function () {
+            if (attempt >= 5) return null;
+            return tryUpdate(mutator, attempt + 1);
+          });
+        }
+        console.error('Firebase 쓰기 실패 — 로컬에 저장:', err);
+        setReachable(false);
+        pendingPush = true;
+        return commitLocal(draft, 'self');
+      });
     }
 
     function subscribe(fn) {
@@ -390,12 +639,17 @@
       try { fn(cache, 'init'); } catch (e) { console.error(e); }
     }
 
+    function onStatus(fn) {
+      statusListeners.push(fn);
+      try { fn(remoteReachable); } catch (e) {}
+    }
+
     // --- 같은 브라우저의 다른 탭(player.html)에서 온 변경 받기 ---
     if (channel) {
       channel.onmessage = function (ev) {
         const msg = ev.data;
         if (!msg || msg.type !== 'state' || msg.from === TAB_ID) return;
-        if (accept(normalize(msg.state))) emit('broadcast');
+        if (accept(normalize(msg.state))) { write(cache); emit('broadcast'); }
       };
     }
     window.addEventListener('storage', function (ev) {
@@ -404,17 +658,44 @@
     });
     // file:// 처럼 BroadcastChannel·storage 이벤트가 안 오는 환경을 위한 안전망
     setInterval(function () {
-      if (accept(read())) emit('poll');
+      if (accept(read())) { broadcast(); emit('poll'); }
     }, 1500);
 
-    return { get: get, update: update, subscribe: subscribe };
+    // --- Firebase 실시간 구독 (SSE: EventSource) ---
+    function connectStream() {
+      if (typeof EventSource === 'undefined') return;
+      try { if (sse) sse.close(); } catch (e) {}
+      try {
+        sse = new EventSource(REMOTE_URL);
+        const onData = function () { scheduleRefresh(120); };
+        sse.addEventListener('put', onData);
+        sse.addEventListener('patch', onData);
+        sse.addEventListener('keep-alive', function () { setReachable(true); });
+        sse.onopen = function () { setReachable(true); scheduleRefresh(50); };
+        // EventSource는 끊기면 스스로 다시 연결한다. 그 사이엔 GET으로 상태를 다시 맞춘다.
+        sse.onerror = function () { scheduleRefresh(3000); };
+      } catch (e) { sse = null; }
+    }
+
+    refreshRemote();
+    connectStream();
+    // SSE가 막힌 네트워크에서도 몇 초 안에 맞춰지게 하는 안전망
+    setInterval(function () { refreshRemote(); }, 15000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') refreshRemote();
+    });
+
+    return {
+      get: get, update: update, subscribe: subscribe, onStatus: onStatus,
+      refresh: refreshRemote, remote: function () { return remoteReachable; }
+    };
   })();
 
   // 콘솔에서 상태를 들여다볼 때 쓰는 디버그 핸들 (예: __nogariJukebox.get())
   window.__nogariJukebox = Store;
 
   /* =====================================================================
-   * 3. 유튜브 주소 파싱 / 제목 가져오기
+   * 3. 유튜브 주소 파싱 / 제목 가져오기 (링크 직접 신청용 · 보조 수단)
    * ===================================================================== */
   function parseYouTubeId(raw) {
     if (!raw) return null;
@@ -471,15 +752,296 @@
   }
 
   /* =====================================================================
-   * 4. 화면
+   * 4. 노래 제목 검색 — YouTube Data API v3, 원곡 우선 정렬
+   * ===================================================================== */
+  // YouTube Data API v3 키 — Google Cloud에서 HTTP 리퍼러 제한(https://raonface-boop.github.io/*)이 걸려 있음
+  const YT_API_KEY = 'AIzaSyA_N1mDGuW4RIZrfTiqKZuvqeWq2Mvfw9I';
+  const YT_API = 'https://www.googleapis.com/youtube/v3/';
+  const SEARCH_CACHE_PREFIX = 'nogari_search_v1:';
+  const SEARCH_CACHE_TTL = 10 * 60 * 1000;   // 같은 검색어는 10분간 캐시 (쿼터 절약)
+  const MAX_RESULTS = 6;
+  const MIN_DURATION = 60;    // 60초 미만 = 쇼츠
+  const MAX_DURATION = 600;   // 600초 초과 = 모음집·메들리·콘서트
+
+  // HTML 엔티티(&quot; &#39; &amp; …)를 실제 글자로
+  function decodeEntities(s) {
+    if (!s) return '';
+    try {
+      const ta = document.createElement('textarea');
+      ta.innerHTML = String(s);
+      return ta.value;
+    } catch (e) { return String(s); }
+  }
+
+  // 부가 설명만 들어 있는 괄호 (예: (Official Audio), [MV], 【가사】) → 지운다.
+  // 곡명 같은 내용이 섞인 괄호는 그대로 둔다.
+  const BRACKET_GROUP_RE = /\([^()]*\)|\[[^\[\]]*\]|【[^】]*】/g;
+  const NOISE_WORD = '(?:official|mv|m/v|music|video|audio|lyric|lyrics|가사|full|ver\\.?|version|4k|uhd|hd|remaster(?:ed)?|color|coded|han|rom|eng|kor|korean|karaoke|instrumental|inst|stage|performance|mcountdown|inkigayo|뮤직비디오|공식|음원|원곡|영상|고화질|자막|한글|번역|라이브|live)';
+  const NOISE_SEP = '[\\s|·•\\/:_\\-–—]*';
+  const NOISE_ONLY_RE = new RegExp('^' + NOISE_SEP + NOISE_WORD + '(?:' + NOISE_SEP + NOISE_WORD + ')*' + NOISE_SEP + '$', 'i');
+
+  function cleanTitle(raw) {
+    let s = decodeEntities(String(raw || '')).replace(/\s+/g, ' ').trim();
+    s = s.replace(BRACKET_GROUP_RE, function (g) {
+      const inner = g.slice(1, -1).trim();
+      return (inner && NOISE_ONLY_RE.test(inner)) ? ' ' : g;
+    });
+    return s.replace(/\s+/g, ' ').replace(/^[\s\-–—|·•]+/, '').replace(/[\s\-–—|·•]+$/, '').trim();
+  }
+
+  // ISO8601 재생시간(PT4M31S) → 초
+  function parseISODuration(iso) {
+    const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$/.exec(iso || '');
+    if (!m) return 0;
+    return (Number(m[1]) || 0) * 86400 + (Number(m[2]) || 0) * 3600 + (Number(m[3]) || 0) * 60 + Math.round(Number(m[4]) || 0);
+  }
+
+  function fmtDuration(sec) {
+    sec = Math.max(0, Math.round(sec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const ss = (s < 10 ? '0' : '') + s;
+    if (h > 0) return h + ':' + (m < 10 ? '0' : '') + m + ':' + ss;
+    return m + ':' + ss;
+  }
+
+  // ── 원곡 우선 점수 ─────────────────────────────────────────────
+  const TOPIC_SUFFIX_RE = /\s*-\s*Topic\s*$/i;
+  const OFFICIAL_CHANNEL_WORDS = [
+    'official', '1thek', 'stone music', 'bugs', 'genie', 'smtown', 'jyp', 'hybe', 'yg',
+    'kakao entertainment', 'warner', 'sony', 'universal', 'starship', 'bighit', 'danall'
+  ];
+  const OFFICIAL_TITLE_WORDS = ['official audio', '음원', '원곡'];
+  const HARD_PENALTY_WORDS = ['cover', '커버', '리메이크', 'remake', '노래방', 'mr', 'inst', '모음', '메들리'];
+  const SOFT_PENALTY_WORDS = [
+    'instrumental', '반주', 'tj', '금영', '가라오케', '1시간', '연속듣기', 'playlist', '플레이리스트',
+    'shorts', '리액션', 'reaction', '직캠', 'fancam', '버스킹', '일반인', '라이브', 'live',
+    'ver.', 'version', 'remix', '리믹스', 'tribute'
+  ];
+
+  // 영문 약어는 단어 경계에서만 찾는다 (예: 'mr'이 'dream'에 걸리지 않게, 'live'가 'olive'에 걸리지 않게)
+  function hasKeyword(text, kw) {
+    const t = String(text || '').toLowerCase();
+    const k = String(kw || '').toLowerCase();
+    if (!k) return false;
+    if (/^[a-z0-9.]+$/.test(k)) {
+      const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp('(?:^|[^a-z0-9])' + esc + '(?:$|[^a-z0-9])', 'i').test(t);
+    }
+    return t.indexOf(k) >= 0;
+  }
+
+  // 검색어에 모음·메들리·1시간을 직접 넣은 경우에만 긴 영상(10분 초과)을 허용
+  function wantsLongForm(q) {
+    return /(모음|메들리|1\s*시간|한\s*시간)/.test(q);
+  }
+
+  function scoreCandidate(c, q) {
+    let score = 0;
+    const channel = c.channel || '';
+    const rawTitle = c.rawTitleLower || '';
+    const qLow = q.toLowerCase();
+
+    // ① 공식 원곡 음원 채널(- Topic) — 최우선
+    if (c.isTopic) score += 55;
+
+    // ② 공식 채널 / 음원 유통사
+    for (let i = 0; i < OFFICIAL_CHANNEL_WORDS.length; i++) {
+      if (hasKeyword(channel, OFFICIAL_CHANNEL_WORDS[i])) { score += 22; break; }
+    }
+
+    // ③ 제목에 official audio / 음원 / 원곡
+    for (let i = 0; i < OFFICIAL_TITLE_WORDS.length; i++) {
+      if (rawTitle.indexOf(OFFICIAL_TITLE_WORDS[i]) >= 0) { score += 12; break; }
+    }
+
+    // ④ 가수+제목으로 검색했을 때, 채널의 아티스트 이름이 검색어에 있으면 가점
+    const artistName = c.isTopic
+      ? channel.replace(TOPIC_SUFFIX_RE, '').trim()
+      : channel.trim();
+    if (artistName && artistName.length >= 2) {
+      const qNoSpace = qLow.replace(/\s+/g, '');
+      if (qNoSpace.indexOf(artistName.toLowerCase().replace(/\s+/g, '')) >= 0) score += 15;
+    }
+
+    // ⑤ 커버·리메이크·노래방·모음 등은 감점 (사용자가 직접 그 말을 검색한 경우는 예외)
+    for (let i = 0; i < HARD_PENALTY_WORDS.length; i++) {
+      const kw = HARD_PENALTY_WORDS[i];
+      if (hasKeyword(qLow, kw)) continue;
+      if (hasKeyword(rawTitle, kw)) score -= 70;
+    }
+    for (let i = 0; i < SOFT_PENALTY_WORDS.length; i++) {
+      const kw = SOFT_PENALTY_WORDS[i];
+      if (hasKeyword(qLow, kw)) continue;
+      if (hasKeyword(rawTitle, kw)) score -= 45;
+    }
+    return score;
+  }
+
+  function fetchJson(url, ms) {
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 9000) : null;
+    return fetch(url, ctrl ? { cache: 'no-store', signal: ctrl.signal } : { cache: 'no-store' })
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          let data = null;
+          try { data = JSON.parse(txt); } catch (e) { data = null; }
+          if (!res.ok) {
+            const err = (data && data.error) || {};
+            const reason = (err.errors && err.errors[0] && err.errors[0].reason) || '';
+            const e2 = new Error(err.message || ('HTTP ' + res.status));
+            e2.status = res.status;
+            e2.reason = reason;
+            throw e2;
+          }
+          return data || {};
+        });
+      })
+      .then(function (r) { if (timer) clearTimeout(timer); return r; },
+            function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
+
+  function searchErrorMessage(err) {
+    const reason = (err && err.reason) || '';
+    const status = err && err.status;
+    if (/quota|dailyLimit|rateLimit/i.test(reason) || status === 429) {
+      return '오늘 노래 검색 한도가 다 됐어요. 아래 「유튜브 링크로 직접 신청하기」로 신청해 주세요.';
+    }
+    if (status === 403 || /key|referrer|forbidden|permission/i.test(reason)) {
+      return '지금 노래 검색을 쓸 수 없어요. 아래 「유튜브 링크로 직접 신청하기」로 신청해 주세요.';
+    }
+    return '검색에 실패했어요. 인터넷 연결을 확인하거나 아래 「유튜브 링크로 직접 신청하기」를 이용해 주세요.';
+  }
+
+  function readSearchCache(q) {
+    try {
+      const key = SEARCH_CACHE_PREFIX + q.toLowerCase().replace(/\s+/g, ' ').trim();
+      const raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      const c = JSON.parse(raw);
+      if (c && c.at && (Date.now() - c.at) < SEARCH_CACHE_TTL && Array.isArray(c.items)) return c.items;
+    } catch (e) {}
+    return null;
+  }
+
+  function writeSearchCache(q, items) {
+    try {
+      const key = SEARCH_CACHE_PREFIX + q.toLowerCase().replace(/\s+/g, ' ').trim();
+      sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), items: items }));
+    } catch (e) {}
+  }
+
+  // 검색 → 검증 → 점수 → 상위 6곡
+  function searchSongs(q) {
+    const cached = readSearchCache(q);
+    if (cached) return Promise.resolve({ items: cached, cached: true });
+
+    const searchUrl = YT_API + 'search?part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true'
+      + '&regionCode=KR&maxResults=15&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(YT_API_KEY);
+
+    return fetchJson(searchUrl).then(function (data) {
+      const found = (data.items || []).filter(function (it) {
+        return it && it.id && it.id.videoId && VID_RE.test(it.id.videoId) && it.snippet;
+      });
+      if (!found.length) return { items: [], cached: false, empty: true };
+
+      const ids = found.map(function (it) { return it.id.videoId; }).join(',');
+      const videosUrl = YT_API + 'videos?part=contentDetails,snippet,status&id=' + encodeURIComponent(ids)
+        + '&key=' + encodeURIComponent(YT_API_KEY);
+
+      return fetchJson(videosUrl).then(function (vd) {
+        const byId = {};
+        (vd.items || []).forEach(function (v) { if (v && v.id) byId[v.id] = v; });
+        const longOk = wantsLongForm(q);
+        const cands = [];
+
+        found.forEach(function (it, idx) {
+          const vid = it.id.videoId;
+          const v = byId[vid] || null;
+          const sn = (v && v.snippet) || it.snippet;
+          const status = (v && v.status) || {};
+
+          // 재생 불가(임베드 금지·비공개)는 제외
+          if (v) {
+            if (status.embeddable === false) return;
+            if (status.privacyStatus && status.privacyStatus !== 'public') return;
+          }
+          // 생방송·예약 방송 제외
+          const liveState = sn.liveBroadcastContent || it.snippet.liveBroadcastContent || 'none';
+          if (liveState !== 'none') return;
+
+          const rawTitle = decodeEntities(sn.title || '').replace(/\s+/g, ' ').trim();
+          const channel = sn.channelTitle || '';
+
+          // 재생시간: 쇼츠(60초 미만)·모음집/메들리(10분 초과) 제외
+          const duration = v ? parseISODuration(v.contentDetails && v.contentDetails.duration) : 0;
+          if (duration > 0) {
+            if (duration < MIN_DURATION) return;
+            if (duration > MAX_DURATION && !longOk) return;
+          }
+
+          const cleaned = cleanTitle(rawTitle) || rawTitle;
+          const isTopic = TOPIC_SUFFIX_RE.test(channel);
+          const artist = isTopic ? channel.replace(TOPIC_SUFFIX_RE, '').trim() : channel;
+
+          const c = {
+            videoId: vid,
+            title: cleaned,
+            rawTitle: rawTitle,
+            rawTitleLower: rawTitle.toLowerCase(),
+            channel: channel,
+            isTopic: isTopic,
+            artist: artist,
+            duration: duration,
+            rank: idx
+          };
+          c.score = scoreCandidate(c, q);
+          cands.push(c);
+        });
+
+        cands.sort(function (a, b) {
+          if (b.score !== a.score) return b.score - a.score;
+          return a.rank - b.rank;   // 점수가 같으면 유튜브 검색 관련도 순서 그대로
+        });
+
+        const top = cands.slice(0, MAX_RESULTS).map(function (c) {
+          return {
+            videoId: c.videoId, title: c.title, channel: c.channel,
+            isTopic: c.isTopic, artist: c.artist, duration: c.duration, score: c.score
+          };
+        });
+        writeSearchCache(q, top);
+        return { items: top, cached: false };
+      });
+    });
+  }
+
+  // 대기열에 넣을 제목 — 원곡 음원(- Topic)은 "가수 – 곡명"으로
+  function queueTitleOf(it) {
+    if (it.isTopic && it.artist) {
+      const t = it.title || '';
+      if (t.toLowerCase().indexOf(it.artist.toLowerCase()) < 0) return it.artist + ' – ' + t;
+    }
+    return it.title || '';
+  }
+
+  /* =====================================================================
+   * 5. 화면
    * ===================================================================== */
   const $ = function (id) { return document.getElementById(id); };
+  const queryInput = $('query');
+  const whoInput = $('who');
   const urlInput = $('url');
   const memoInput = $('memo');
-  const whoInput = $('who');
   const submitBtn = $('submitBtn');
   const formMsg = $('formMsg');
   const titleHint = $('titleHint');
+  const searchBtn = $('searchBtn');
+  const searchHint = $('searchHint');
+  const applyMsg = $('applyMsg');
+  const resultsBox = $('results');
+  const directBox = $('directBox');
 
   let toastTimer = null;
   function toast(text) {
@@ -493,6 +1055,16 @@
   function setFormMsg(text, kind) {
     formMsg.textContent = text || '';
     formMsg.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function setSearchHint(text, kind) {
+    searchHint.textContent = text || '';
+    searchHint.className = 'hint' + (kind ? ' ' + kind : '');
+  }
+
+  function setApplyMsg(text, kind) {
+    applyMsg.textContent = text || '';
+    applyMsg.className = 'msg' + (kind ? ' ' + kind : '');
   }
 
   function render() {
@@ -555,7 +1127,161 @@
   }
 
   /* =====================================================================
-   * 5. 제목 자동 확인
+   * 6. 검색 결과 그리기 / 신청
+   * ===================================================================== */
+  let searching = false;
+
+  function renderResults(items) {
+    resultsBox.textContent = '';
+    items.forEach(function (it) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'rcard';
+      card.setAttribute('data-vid', it.videoId);
+      card.setAttribute('aria-label', it.title + ' — ' + it.channel + ' — 신청');
+
+      const thumb = document.createElement('span');
+      thumb.className = 'rthumb';
+      const img = document.createElement('img');
+      img.loading = 'lazy';
+      img.alt = '';
+      img.src = 'https://i.ytimg.com/vi/' + it.videoId + '/mqdefault.jpg';
+      img.onerror = function () {
+        img.onerror = null;
+        img.src = 'https://i.ytimg.com/vi/' + it.videoId + '/hqdefault.jpg';
+      };
+      thumb.appendChild(img);
+      if (it.duration > 0) {
+        const dur = document.createElement('span');
+        dur.className = 'rdur';
+        dur.textContent = fmtDuration(it.duration);
+        thumb.appendChild(dur);
+      }
+
+      const info = document.createElement('span');
+      info.className = 'rinfo';
+      const t = document.createElement('span');
+      t.className = 'rtitle';
+      t.textContent = it.title;
+      const ch = document.createElement('span');
+      ch.className = 'rchan';
+      ch.textContent = it.channel;
+      info.appendChild(t);
+      info.appendChild(ch);
+      if (it.isTopic) {
+        const row = document.createElement('span');
+        row.className = 'rbadges';
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = '원곡 음원';
+        row.appendChild(badge);
+        info.appendChild(row);
+      }
+
+      const apply = document.createElement('span');
+      apply.className = 'rapply';
+      apply.textContent = '신청';
+
+      card.appendChild(thumb);
+      card.appendChild(info);
+      card.appendChild(apply);
+      card.addEventListener('click', function () { applyResult(it, card); });
+      resultsBox.appendChild(card);
+    });
+  }
+
+  function runSearch() {
+    const q = queryInput.value.trim();
+    if (!q) {
+      setSearchHint('듣고 싶은 노래 제목을 적어 주세요. 예: 널 보낸 후에', '');
+      queryInput.focus();
+      return;
+    }
+    if (q.length < 2) {
+      setSearchHint('두 글자 이상 적어 주세요.', '');
+      queryInput.focus();
+      return;
+    }
+    if (searching) return;
+
+    searching = true;
+    searchBtn.disabled = true;
+    setSearchHint('노래를 찾는 중…', '');
+    setApplyMsg('', '');
+    try { sessionStorage.setItem(QUERY_KEY, q); } catch (e) {}
+
+    searchSongs(q).then(function (res) {
+      searching = false;
+      searchBtn.disabled = false;
+      if (!res.items.length) {
+        resultsBox.textContent = '';
+        if (res.empty) {
+          setSearchHint('검색 결과가 없어요. 가수 이름을 함께 넣거나 다르게 적어 보세요.', 'error');
+        } else {
+          setSearchHint('재생할 수 있는 노래를 찾지 못했어요. 가수 이름을 함께 넣어 보거나 링크로 신청해 주세요.', 'error');
+          directBox.open = true;
+        }
+        return;
+      }
+      renderResults(res.items);
+      setSearchHint('신청할 곡을 눌러 주세요. 「원곡 음원」 표시는 공식 음원이에요.', 'ok');
+    }).catch(function (err) {
+      searching = false;
+      searchBtn.disabled = false;
+      resultsBox.textContent = '';
+      setSearchHint(searchErrorMessage(err), 'error');
+      directBox.open = true;
+    });
+  }
+
+  function makeId() {
+    return 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function saveWho() {
+    try { localStorage.setItem(WHO_KEY, whoInput.value.trim().slice(0, 30)); } catch (e) {}
+  }
+
+  // 검색 결과 카드 탭 → 대기열에 추가
+  function applyResult(it, card) {
+    if (card.disabled) return;
+    const s = Store.get();
+    if (s.queue.length >= MAX_QUEUE) {
+      setApplyMsg('지금은 대기열이 꽉 찼어요. 곡이 조금 빠진 뒤에 다시 신청해 주세요.', 'error');
+      return;
+    }
+    const alreadyWaiting = s.queue.some(function (q) { return q.videoId === it.videoId; });
+    const title = queueTitleOf(it).slice(0, 120);
+    const by = whoInput.value.trim().slice(0, 30);
+    saveWho();
+
+    const item = { id: makeId(), videoId: it.videoId, title: title, by: by, at: Date.now() };
+    card.disabled = true;
+
+    Store.update(function (draft) {
+      if (draft.queue.length >= MAX_QUEUE) return false;
+      draft.queue.push(item);
+    }).then(function (next) {
+      card.disabled = false;
+      if (!next) {
+        setApplyMsg('지금은 대기열이 꽉 찼어요. 곡이 조금 빠진 뒤에 다시 신청해 주세요.', 'error');
+        return;
+      }
+      const idx = next.queue.findIndex(function (q) { return q.id === item.id; });
+      const shown = it.title || '제목 미입력';
+      if (idx >= 0) {
+        const pos = idx + 1;
+        setApplyMsg(shown + ' 신청했어요! (대기 ' + pos + '번째)' + (alreadyWaiting ? ' · 이미 있던 곡이라 한 번 더 넣었어요' : ''), 'ok');
+        toast('신청 완료 · 대기 ' + pos + '번째');
+      } else {
+        setApplyMsg(shown + ' 신청했어요! 곧 재생돼요.', 'ok');
+        toast('신청 완료 · 곧 재생돼요');
+      }
+    });
+  }
+
+  /* =====================================================================
+   * 7. 링크 직접 신청 (보조 수단) — 제목 자동 확인
    * ===================================================================== */
   let lookup = { videoId: null, status: 'idle', title: '', author: '', seq: 0 };
   let lookupTimer = null;
@@ -600,13 +1326,6 @@
     }, 450);
   }
 
-  /* =====================================================================
-   * 6. 신청 동작
-   * ===================================================================== */
-  function makeId() {
-    return 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  }
-
   function submitRequest() {
     const raw = urlInput.value.trim();
     if (!raw) {
@@ -632,6 +1351,7 @@
     const autoTitle = (lookup.videoId === videoId && lookup.title) ? lookup.title : '';
     const title = (memo || autoTitle || '').slice(0, 120);
     const by = whoInput.value.trim().slice(0, 30);
+    saveWho();
 
     const item = { id: makeId(), videoId: videoId, title: title, by: by, at: Date.now() };
 
@@ -667,8 +1387,29 @@
   }
 
   /* =====================================================================
-   * 7. 이벤트 연결 & 시작
+   * 8. 이벤트 연결 & 시작
    * ===================================================================== */
+  searchBtn.addEventListener('click', runSearch);
+  queryInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      runSearch();
+    }
+  });
+  whoInput.addEventListener('input', saveWho);
+  whoInput.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      runSearch();
+    }
+  });
+
+  // 테이블/닉네임·마지막 검색어 기억
+  try {
+    whoInput.value = localStorage.getItem(WHO_KEY) || '';
+    queryInput.value = sessionStorage.getItem(QUERY_KEY) || '';
+  } catch (e) {}
+
   urlInput.addEventListener('input', onUrlChanged);
   urlInput.addEventListener('paste', function () { setTimeout(onUrlChanged, 0); });
   memoInput.addEventListener('input', function () { memoInput.dataset.auto = '0'; });
@@ -691,7 +1432,7 @@
   });
 
   submitBtn.addEventListener('click', submitRequest);
-  [urlInput, memoInput, whoInput].forEach(function (el) {
+  [urlInput, memoInput].forEach(function (el) {
     el.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') {
         ev.preventDefault();

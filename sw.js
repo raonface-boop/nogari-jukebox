@@ -2,8 +2,9 @@
  *
  * 목적
  *  - Brave/Chrome이 player.html을 "앱 설치"(standalone PWA)로 설치할 수 있게 fetch 핸들러를 등록한다.
- *  - 같은 출처(GitHub Pages)의 주크박스 파일만 다룬다. YouTube IFrame API·oEmbed·noembed·
- *    QR 생성 API 등 외부 요청은 절대 가로채지 않고 그대로 통과시킨다.
+ *  - 같은 출처(GitHub Pages)의 주크박스 파일만 다룬다. Firebase Realtime Database
+ *    (*.firebasedatabase.app)·YouTube IFrame API·Google API(www.googleapis.com)·oEmbed·noembed·
+ *    QR 생성 API 등 외부 출처 요청은 절대 가로채지 않고 그대로 통과시킨다.
  *  - network-first: 항상 네트워크에서 최신 파일을 받아(HTTP 캐시는 no-cache로 재검증)
  *    player.html이 낡은 버전에 묶이지 않게 한다. 네트워크가 없을 때만 캐시로 대신 응답한다.
  */

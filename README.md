@@ -4,12 +4,13 @@
 
 | 파일 | 역할 | 여는 쪽 |
 |---|---|---|
-| `guest.html` | 손님용 신청 페이지 (모바일 세로 우선). 링크 넣기 → 대기열에 추가만 가능. 정지·삭제·건너뛰기 버튼 없음 | 손님 폰 (QR) |
+| `guest.html` | 손님용 신청 페이지 (모바일 세로 우선). **노래 제목 검색(원곡 우선 정렬)** → 결과 카드 탭으로 대기열에 추가. 유튜브 링크 직접 신청은 접이식 보조 수단. 정지·삭제·건너뛰기 버튼 없음 | 손님 폰 (QR) |
 | `player.html` | 매장 플레이어 + 사장님 컨트롤 (재생/일시정지, 다음 곡, 대기열 관리, 기본곡 관리, 오후 5시 시작, 화면 꺼짐 방지, QR) | 매장 갤럭시 `Brave` / PC |
 | `index.html` | 첫 화면 — 매장 플레이어 / 손님 신청곡으로 가는 링크 두 개 | 아무 주소나 열었을 때 |
+| `sw.js` · `manifest.json` · 아이콘 2종 | PWA(홈 화면 설치)용. Service Worker는 같은 출처의 주크박스 파일만 다루고 **외부 요청(Firebase·Google API 등)은 그대로 통과**시킴 | — |
 | `README.md` | 이 문서 | — |
 
-별도 빌드 도구 없이 순수 HTML/CSS/JS 파일 두 개로 바로 열립니다. (`preview/*.png` 미리보기 캡처는 저장소에 올리지 않습니다 — `.gitignore` 처리)
+별도 빌드 도구 없이 순수 HTML/CSS/JS 파일로 바로 열립니다. (`preview/*.png` 미리보기 캡처는 저장소에 올리지 않습니다 — `.gitignore` 처리)
 
 > **배포된 주소 (GitHub Pages)**
 > - 첫 화면: https://raonface-boop.github.io/nogari-jukebox/
@@ -18,7 +19,80 @@
 
 ---
 
-## 1. 지금 바로 테스트하기 (같은 브라우저에서 두 탭)
+## 1. 연결된 서비스 (이미 설정 완료)
+
+### ① Firebase Realtime Database — 기기 간 실시간 동기화
+
+| 항목 | 값 |
+|---|---|
+| Database URL | `https://nogari-jukebox-default-rtdb.asia-southeast1.firebasedatabase.app` |
+| 상태 경로 | `/jukebox` → `…/jukebox.json` |
+| 보안 규칙 | **테스트 모드** — **2027-01-30 만료 예정** (아래 「보안 규칙」 참고) |
+| 동기화 방식 | REST API(`GET`/`PUT` + `ETag` 조건부 쓰기) + **SSE(`EventSource`) 실시간 구독** |
+
+- `guest.html`·`player.html`의 `Store` 어댑터(`get / update / subscribe`)가 두 파일에 **같은 코드**로 들어 있습니다. 외부 SDK 스크립트를 불러오지 않고 브라우저 기본 `fetch` + `EventSource`만 씁니다.
+- **쓰기 충돌 방지**: 상태에는 `rev`(버전)와 `updatedAt`이 있고, 저장할 때 Firebase `ETag`로 `if-match` 조건부 PUT을 보냅니다. 두 기기가 동시에 신청하면 먼저 쓴 쪽이 이기고, 늦은 쪽은 `412`를 받아 **최신 상태를 다시 읽은 뒤 자기 변경을 다시 적용**합니다(최대 5회).
+- **실시간 수신**: `EventSource`로 `/jukebox.json`을 구독해 `put`/`patch` 이벤트가 오면 곧바로 최신 상태를 다시 읽어 화면에 반영합니다. SSE가 막힌 네트워크에서도 15초 주기 GET + 탭이 다시 보일 때 GET으로 맞춥니다.
+- **오프라인 폴백**: 네트워크·Firebase에 닿지 못하면 같은 브라우저의 `localStorage`(`nogari_jukebox_state_v1`) + `BroadcastChannel('nogari-jukebox')`에 저장하고 화면은 그대로 동작합니다. 연결이 돌아오면 밀린 변경을 조건부로 올려 보냅니다.
+- **빈 DB 초기화**: DB가 비어(`null`) 있을 때 `player.html`을 열면 현재 기본곡(이문세 15곡, `plVer: 2`)과 함께 초기 상태가 자동으로 써집니다. 손님이 먼저 신청해도 같은 기본 상태가 함께 저장됩니다.
+- `sw.js`는 `url.origin !== self.location.origin`인 요청(Firebase `*.firebasedatabase.app`, `www.googleapis.com` 등)을 **가로채지 않고 통과**시킵니다. (Service Worker는 GET만 다루고, 저장은 PUT/POST라 애초에 대상도 아님)
+
+### ② YouTube Data API v3 — 노래 제목 검색
+
+| 항목 | 값 |
+|---|---|
+| API 키 | `AIzaSyA_N1mDGuW4RIZrfTiqKZuvqeWq2Mvfw9I` (브라우저 코드에 포함) |
+| 키 제한 | **HTTP 리퍼러 제한 `https://raonface-boop.github.io/*` + YouTube Data API v3 전용** |
+| 쓰는 API | `search.list` (100유닛) + `videos.list` (1유닛) |
+| 무료 쿼터 | 하루 10,000유닛 → 대략 **검색 약 100회/일** |
+| 캐시 | 같은 검색어 결과는 `sessionStorage`에 **10분** 보관 (쿼터 절약) |
+
+> ⚠️ **리퍼러 제한 때문에** `localhost`, `file://`, curl, 헤드리스 테스트처럼 `https://raonface-boop.github.io/`가 아닌 곳에서 부르면 `403 API_KEY_HTTP_REFERRER_BLOCKED`(또는 `PERMISSION_DENIED`)가 납니다. 검색은 **배포된 GitHub Pages 주소에서만** 동작하며, 그 밖의 환경에서는 안내 문구와 함께 「유튜브 링크로 직접 신청하기」가 자동으로 펼쳐집니다.
+> - 쿼터가 떨어지거나 키가 막히면 `guest.html`은 “오늘 노래 검색 한도가 다 됐어요…” 안내를 띄우고 링크 직접 신청으로 유도합니다.
+> - 키를 바꾸려면 `guest.html`의 `YT_API_KEY` 한 곳만 고치면 됩니다.
+
+---
+
+## 2. 손님 화면 — 제목 검색 & 원곡 우선 정렬 (`guest.html`)
+
+### 사용 흐름
+
+1. 맨 위 **노래 제목 (또는 가수+제목)** 칸에 제목을 적고 `검색`(또는 엔터).
+2. 검색 결과 **최대 6곡**이 카드로 나옵니다: 16:9 썸네일 + 재생시간 + 정리한 곡명 + 채널명 (+ `- Topic` 공식 음원이면 **`원곡 음원`** 배지) + 오른쪽 **`신청`** 버튼.
+3. 카드를 탭하면 즉시 대기열에 들어가고 **`OOO 신청했어요! (대기 N번째)`** 안내(카드 위 메시지 + 화면 아래 토스트)가 뜹니다.
+4. **테이블 / 닉네임(선택)** 은 `localStorage`(`nogari_who_v1`)에 기억돼 다음 신청 때도 그대로 쓰입니다. 마지막 검색어는 `sessionStorage`(`nogari_query_v1`)에 남습니다.
+5. 카드 아래 **`🔗 유튜브 링크로 직접 신청하기`**(접이식)에 기존 링크·붙여넣기·제목 자동 확인 기능이 그대로 있습니다.
+
+### 원곡자 우선 랭킹 로직
+
+검색은 `search.list`(`part=snippet&type=video&videoCategoryId=10&videoEmbeddable=true&regionCode=KR&maxResults=15`) → `videos.list`(`part=contentDetails,snippet,status`) 1회로 끝냅니다.
+
+**거르기**
+- `status.embeddable === false` 또는 비공개 → 제외
+- 생방송·예약 방송(`liveBroadcastContent !== 'none'`) → 제외
+- 재생시간 60초 미만(쇼츠) → 제외
+- 재생시간 600초(10분) 초과(모음집·메들리·콘서트) → 제외 — 단, 검색어에 `모음`·`메들리`·`1시간`·`한시간`을 직접 넣었으면 허용
+
+**점수** (높을수록 위, 같으면 유튜브 검색 관련도 순서 유지)
+
+| 조건 | 점수 |
+|---|---|
+| 채널명이 ` - Topic`으로 끝남 (공식 원곡 음원) | **+55** |
+| 채널명에 `official` 또는 공식 음원 유통사(`1thek`, `stone music`, `bugs`, `genie`, `smtown`, `jyp`, `hybe`, `yg`, `kakao entertainment`, `warner`, `sony`, `universal`, `starship`, `bighit`, `danall`) | **+22** |
+| 제목에 `official audio` / `음원` / `원곡` | **+12** |
+| 채널의 아티스트명이 검색어에 들어 있음 (가수+제목으로 검색한 경우) | **+15** |
+| 제목에 `cover`, `커버`, `리메이크`, `remake`, `노래방`, `mr`, `inst`, `모음`, `메들리` — **키워드당** | **−70** |
+| 제목에 `instrumental`, `반주`, `tj`, `금영`, `가라오케`, `1시간`, `연속듣기`, `playlist`, `플레이리스트`, `shorts`, `리액션`, `reaction`, `직캠`, `fancam`, `버스킹`, `일반인`, `라이브`, `live`, `ver.`, `version`, `remix`, `리믹스`, `tribute` — **키워드당** | **−45** |
+
+- 감점 키워드는 **사용자가 검색어에 직접 넣은 말이면 그 키워드만 빼고** 적용합니다. (예: “임영웅 라이브”로 검색하면 `라이브`는 감점하지 않음)
+- 영문 약어는 단어 경계에서만 찾습니다(`mr`이 `dream`에, `live`가 `olive`에 걸리지 않게).
+- 카드에 보이는 곡명은 HTML 엔티티(`&quot;` 등)를 풀고, `(Official Audio)`·`[MV]`·`【가사】`처럼 **부가 설명만 든 괄호는 떼어** 깔끔하게 보여 줍니다. 원곡 음원(`- Topic`)은 대기열에 `가수 – 곡명` 형태로 저장합니다.
+
+실제 확인 결과(2026-12-31): `널 보낸 후에` → **최재훈 - Topic**이 1위, `소주 한 잔` → **Lim Chang Jung - Topic**, `응급실` → **izi(Oh Jin Sung) - Topic**이 1위로 올라옵니다.
+
+---
+
+## 3. 바로 테스트하기 (같은 브라우저에서 두 탭)
 
 ### 방법 A (권장) — 로컬 서버로 열기
 
@@ -34,144 +108,53 @@ python -m http.server 8080
 - 손님 페이지: `http://localhost:8080/guest.html`
 
 > `localhost`는 https와 같은 "보안 주소"로 취급돼서 **화면 꺼짐 방지(Wake Lock)** 도 테스트할 수 있습니다.
+> 단, **노래 제목 검색은 리퍼러 제한 때문에 `localhost`에서 동작하지 않습니다** (`403`). 검색은 배포 주소에서 확인하고, 로컬에서는 링크 직접 신청으로 시험하세요. 동기화(Firebase)는 `localhost`에서도 됩니다.
 
 ### 방법 B — 파일 더블클릭 (`file://`)
 
-그냥 열어도 화면과 대기열 추가는 대부분 동작하지만, 브라우저에 따라
-① 탭 사이 실시간 전달이 BroadcastChannel 대신 1.5초 폴링으로 늦게 반영되거나
-② 유튜브 IFrame 플레이어가 `file://` 에서 막힐 수 있어 **방법 A를 권장**합니다.
+화면과 대기열 추가는 대부분 동작하지만 브라우저에 따라 유튜브 IFrame 플레이어가 `file://` 에서 막힐 수 있어 **방법 A를 권장**합니다.
 
 ### 테스트 순서 체크리스트
 
-1. `player.html` 을 열고 `유튜브 플레이어 준비 완료` (상단 알약이 `대기 중`) 을 확인합니다.
+1. `player.html` 을 열고 상단 알약이 `대기 중`, 「최근 상태」에 `Firebase 실시간 연결됨` 이 보이는지 확인합니다.
 2. 큰 **`▶ 오후 5시 시작`** 버튼 클릭 → 첫 기본곡이 재생됩니다. (브라우저 자동재생 정책 때문에 첫 재생은 반드시 이 버튼 탭이 필요합니다.)
-3. `guest.html` 탭에서 유튜브 링크(`youtu.be/…`, `youtube.com/watch?v=…`, `youtube.com/shorts/…`, 11자리 영상 ID)를 붙여넣으면 제목이 자동으로 채워집니다 → `신청곡 넣기`.
-4. `player.html` 의 **손님 신청곡 대기열**에 즉시 나타나는지 확인 → 현재 곡이 끝나면(`⏭ 다음 곡`으로도) 신청곡이 재생되고, 그 곡이 끝나면 다시 기본 플레이리스트로 이어집니다.
-5. 사장님 컨트롤 확인: `재생/일시정지`, `⏭ 다음 곡`, `↑ ↓ ✕`(대기열 순서·삭제), `↩ 기본 플레이리스트 복귀`(대기열 비우고 기본곡 처음으로), `🔀 셔플`, 기본곡 추가/삭제, QR 주소 설정.
+3. `guest.html` 탭에서 제목 검색 → 결과 카드 탭 → `player.html` 의 **손님 신청곡 대기열**에 몇 초 안에 나타나는지 확인합니다. (다른 기기·다른 브라우저에서도 Firebase를 통해 이어집니다)
+4. 손님 폰에서 신청 → 매장 갤럭시에서 재생·삭제·순서변경·기본곡 복귀가 서로 즉시 반영되는지 확인합니다.
+5. 사장님 컨트롤 확인: `재생/일시정지`, `⏭ 다음 곡`, `↑ ↓ ✕`(대기열 순서·삭제), `↩ 기본 플레이리스트 복귀`, `🔀 셔플`, 기본곡 추가/삭제, QR 주소 설정, `■ 완전 정지`.
 
-### 동작 원리 (로컬 테스트 모드)
+### 상태 디버그
 
-- 상태는 `localStorage` 키 **`nogari_jukebox_state_v1`** 에 저장되고, `BroadcastChannel('nogari-jukebox')` + `storage` 이벤트 + 1.5초 폴링으로 두 탭이 동기화됩니다.
-- 상태를 처음으로 되돌리려면 브라우저 콘솔에서 `localStorage.removeItem('nogari_jukebox_state_v1')` 후 새로고침.
-- 콘솔에서 `__nogariJukebox.get()` 으로 현재 상태를 볼 수 있습니다.
-
-> ⚠️ 로컬 모드는 **같은 브라우저의 두 탭**에서만 이어집니다. 손님 폰과 매장 갤럭시는 서로 다른 기기라서 아래 2장의 배포(Firebase Realtime Database)가 필요합니다.
+- 콘솔에서 `__nogariJukebox.get()` → 현재 상태, `__nogariJukebox.remote()` → Firebase 연결 여부, `__nogariJukebox.refresh()` → 지금 다시 읽기.
+- 로컬에 남은 상태를 지우려면 콘솔에서 `localStorage.removeItem('nogari_jukebox_state_v1')` 후 새로고침. (Firebase의 실제 상태는 지워지지 않습니다)
+- DB 전체를 직접 보고 싶으면 브라우저에서 `https://nogari-jukebox-default-rtdb.asia-southeast1.firebasedatabase.app/jukebox.json` 을 여세요.
 
 ---
 
-## 2. 실제 매장 배포 (무료: GitHub Pages + Firebase Realtime Database)
+## 4. Firebase 보안 규칙 — ⚠️ 2027-01-30 만료
 
-### 1단계 — GitHub Pages에 파일 올리기
+지금은 Firebase 콘솔에서 만든 **테스트 모드** 규칙으로 동작합니다. 테스트 모드는 **2027-01-30에 만료**되며, 그 뒤에는 읽기·쓰기가 막혀 신청곡 동기화가 멈춥니다. 그 전에 아래 중 하나로 바꿔 주세요.
 
-1. GitHub에 **public** 저장소를 만듭니다 (예: `nogari-jukebox`).
-2. 저장소 → **Add file → Upload files** 로 `guest.html`, `player.html` 두 파일을 올리고 커밋합니다. (README는 올려도 되고 안 올려도 됩니다.)
-3. 저장소 → **Settings → Pages → Build and deployment**
-   - Source: **Deploy from a branch**
-   - Branch: **main** / **/ (root)** → Save
-4. 1~2분 뒤 주소가 생깁니다.
-   - 손님용: `https://<아이디>.github.io/nogari-jukebox/guest.html`
-   - 매장용: `https://<아이디>.github.io/nogari-jukebox/player.html`
-
-> 이 시점에도 두 주소는 각자 따로 동작합니다(같은 기기에서 열면 localStorage로 이어짐). 다른 기기끼리 이어지게 하려면 2단계.
-
-### 2단계 — Firebase Realtime Database 연결
-
-1. `https://console.firebase.google.com` → **프로젝트 추가** (예: `nogari-jukebox`).
-2. **Build → Realtime Database → 데이터베이스 만들기** — 위치는 `asia-southeast1`(싱가포르), 보안 규칙은 일단 **테스트 모드**로 시작합니다.
-3. **규칙(Rules)** 탭에 아래를 붙여넣고 게시합니다. (신청곡 대기열/기본곡 구조를 유지하는 최소 검증)
+**가장 간단한 방법 — 만료 없는 규칙으로 교체** (Firebase 콘솔 → Realtime Database → 규칙 탭)
 
 ```json
 {
   "rules": {
-    "nogari": {
-      "jukeboxState": {
-        ".read": true,
-        ".write": true,
-        ".validate": "newData.hasChildren(['rev','updatedAt','queue','defaultPlaylist','settings']) && newData.child('queue').numChildren() <= 30 && newData.child('defaultPlaylist').numChildren() <= 50"
-      }
+    "jukebox": {
+      ".read": true,
+      ".write": true,
+      ".validate": "newData.hasChildren(['rev','updatedAt','queue','defaultPlaylist','settings']) && newData.child('queue').numChildren() <= 30 && newData.child('defaultPlaylist').numChildren() <= 50"
     }
   }
 }
 ```
 
-> 테스트용 규칙입니다. 주소를 아는 사람이면 상태를 고칠 수 있으니, 나중에 Firebase **Anonymous Auth + App Check** 로 쓰기 권한을 좁히면 좋습니다. (매출·개인정보가 없어 프로토타입 단계에서는 이대로도 무방)
-
-4. **프로젝트 설정(⚙) → 내 앱 → 웹 앱 추가** 후, 설정에 보이는 **`databaseURL`** 을 복사합니다.
-   `https://<프로젝트>-default-rtdb.asia-southeast1.firebasedatabase.app`
-
-5. `guest.html` 과 `player.html` **두 파일 모두** 아래 두 곳을 바꿉니다.
-
-**① SDK 스크립트 추가** — 두 파일 모두 **본문의 인라인 `<script>` 보다 위**에 넣습니다. (`player.html` 은 맨 아래 `iframe_api` 스크립트 앞, `guest.html` 은 인라인 스크립트 앞)
-
-```html
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-```
-
-**② 저장소 어댑터 교체** — 각 파일의 `/* 2. 저장소 어댑터 ... */` 블록(`const Store = (function () { ... })();` 전체, `// TODO: Firebase 연결 시 이 부분 교체` 부분)을 아래 코드로 바꿉니다. `get / update / subscribe` 세 가지만 유지되므로 화면 코드는 손댈 필요가 없습니다.
-
-```js
-firebase.initializeApp({
-  databaseURL: 'https://<프로젝트>-default-rtdb.asia-southeast1.firebasedatabase.app'
-});
-const stateRef = firebase.database().ref('nogari/jukeboxState');
-
-const Store = (function () {
-  let cache = defaultState();
-  const listeners = [];
-  function emit(src) { listeners.forEach(function (fn) { try { fn(cache, src); } catch (e) { console.error(e); } }); }
-
-  // 다른 기기(손님 폰 포함)가 바꾼 상태를 실시간 수신
-  stateRef.on('value', function (snap) {
-    const incoming = normalize(snap.val());
-    if (!incoming) return;
-    if (incoming.rev > cache.rev || (incoming.rev === cache.rev && incoming.updatedAt >= cache.updatedAt)) {
-      cache = incoming;
-      emit('remote');
-    }
-  });
-
-  function get() { return cache; }
-  function subscribe(fn) { listeners.push(fn); try { fn(cache, 'init'); } catch (e) { console.error(e); } }
-
-  function update(mutator) {
-    // 트랜잭션: 두 기기가 동시에 신청해도 서로의 변경을 덮어쓰지 않음
-    return stateRef.transaction(function (cur) {
-      const base = normalize(cur) || defaultState();
-      const draft = JSON.parse(JSON.stringify(base));
-      if (mutator(draft) === false) return undefined;  // 취소
-      draft.rev = (Number(base.rev) || 0) + 1;
-      draft.updatedAt = Date.now();
-      return draft;
-    }).then(function (res) {
-      const s = normalize(res.snapshot.val());
-      if (s) { cache = s; emit('remote'); }
-      return res.committed ? s : null;
-    }).catch(function (err) { console.error(err); return null; });
-  }
-
-  return { get: get, update: update, subscribe: subscribe };
-})();
-
-window.__nogariJukebox = Store;
-```
-
-6. 바꾼 두 파일을 GitHub에 다시 올리면 끝입니다. 손님 폰에서 `guest.html` 로 신청한 곡이 매장 갤럭시의 `player.html` 대기열에 몇 초 안에 들어옵니다.
-
-> 무료(Spark) 한도: 저장 1GB / 월 다운로드 10GB — 텍스트 상태만 오가니 매장 하나에는 충분합니다.
-
-### 3단계 — 손님용 QR 만들기
-
-1. 매장 `player.html` → **손님용 QR → 손님 페이지 주소** 에 배포한 주소를 넣고 **`QR 만들기`**:
-   `https://<아이디>.github.io/nogari-jukebox/guest.html`
-   (배포 주소로 열었다면 `지금 주소 넣기` 버튼으로 바로 채울 수 있습니다)
-2. QR 이미지가 나오면 인쇄해서 테이블에 붙이거나, 화면을 길게 눌러 이미지를 저장해 인쇄합니다.
-3. QR 이미지는 무료 API(`api.qrserver.com`, 실패 시 `quickchart.io`)로 그립니다. 매장 네트워크에서 이 API가 막히면 주소를 네이버 QR 등 다른 QR 생성기에 넣어 인쇄하면 됩니다. (이미 저장된 주소는 그대로 남습니다)
-4. 배포 후 매장 갤럭시는 `player.html` 주소를 북마크하거나 홈 화면에 추가해 두면 매일 열기 편합니다.
+- 위 규칙은 만료가 없고, 상태 모양(필수 필드·대기열 30곡·기본곡 50곡 제한)을 최소한으로 검증합니다. 주소를 아는 사람이면 상태를 고칠 수 있으니 (매출·개인정보가 없는 프로토타입 단계에서는 이 정도로 무방) 여유가 되면 **Firebase Anonymous Auth + App Check** 로 쓰기 권한을 좁히는 것이 좋습니다.
+- 자동 만료를 피하려면 콘솔의 「규칙 게시」로 직접 규칙을 넣으면 됩니다(테스트 모드의 만료일은 새 규칙을 게시하면 사라집니다).
+- 무료(Spark) 한도: 저장 1GB / 월 다운로드 10GB — 텍스트 상태만 오가니 매장 하나에는 충분합니다.
 
 ---
 
-## 3. 매장 운영 팁 — 갤럭시 `Brave` + SoundAssistant + 드로이드팟
+## 5. 매장 운영 팁 — 갤럭시 `Brave` + SoundAssistant + 드로이드팟
 
 ### 기기 세팅 (한 번만)
 
@@ -199,11 +182,15 @@ window.__nogariJukebox = Store;
 - 기본곡 추가: 링크를 넣으면 제목이 자동으로 채워지고 `추가` 를 누르면 목록 끝에 붙습니다. `↑ ↓` 로 순서를 바꿀 수 있습니다.
 - 플레이어 탭은 **한 기기에서 하나만** 여세요. (두 탭을 같이 열면 소리가 겹칩니다)
 
+### 손님용 QR 만들기
+
+1. 매장 `player.html` → **손님용 QR → 손님 페이지 주소** 에 배포한 주소를 넣고 **`QR 만들기`**: `https://raonface-boop.github.io/nogari-jukebox/guest.html` (배포 주소로 열었다면 `지금 주소 넣기` 버튼으로 바로 채울 수 있습니다)
+2. QR 이미지가 나오면 인쇄해서 테이블에 붙이거나, 화면을 길게 눌러 이미지를 저장해 인쇄합니다.
+3. QR 이미지는 무료 API(`api.qrserver.com`, 실패 시 `quickchart.io`)로 그립니다. 매장 네트워크에서 이 API가 막히면 주소를 네이버 QR 등 다른 QR 생성기에 넣어 인쇄하면 됩니다. (이미 저장된 주소는 그대로 남습니다)
+
 ---
 
-## 4. 구조와 확장 — "비슷한 노래" 자동 연결
-
-### 상태 구조 (`nogari_jukebox_state_v1`)
+## 6. 상태 구조
 
 ```js
 {
@@ -217,18 +204,16 @@ window.__nogariJukebox = Store;
 
 - `guest.html` 은 `queue` 에만 추가합니다. `player.html` 이 곡을 꺼내 재생하며 `nowPlaying` 을 갱신합니다.
 - 두 파일의 `DEFAULT_PLAYLIST` 상수는 **첫 실행 때만** 쓰입니다. (이후엔 상태에 저장된 목록이 기준) 목록을 통째로 바꿀 때는 `DEFAULT_PLAYLIST_VERSION`을 올리면, 옛 기본 목록을 그대로 둔 브라우저만 자동으로 새 목록으로 바뀝니다.
+- 저장 위치: Firebase `/jukebox`(진짜 상태) + 각 기기의 `localStorage` `nogari_jukebox_state_v1`(오프라인 폴백·같은 브라우저 탭 동기화). 두 파일의 키·경로·채널(`nogari-jukebox`)은 서로 같아야 합니다.
 
-### 확장: 신청곡 다음에 "비슷한 노래" 자동으로 잇기
+### 구조와 확장 — "비슷한 노래" 자동 연결 (아이디어 메모)
 
-YouTube IFrame API 자체에는 추천 기능이 없습니다. 그래서 **Last.fm 으로 비슷한 곡 이름을 얻고 → YouTube Data API로 그 곡의 영상 ID를 찾아 대기열에 자동으로 넣는** 방식이 현실적입니다.
-
-**붙이는 자리**: `player.html` 의 `playNext()` 안, 신청곡을 꺼내 `loadVideo(pick.videoId)` 를 부르기 직전에 `prefetchSimilar(pick)` 을 한 번 호출합니다.
+YouTube IFrame API 자체에는 추천 기능이 없습니다. 그래서 **Last.fm 으로 비슷한 곡 이름을 얻고 → YouTube Data API로 그 곡의 영상 ID를 찾아 대기열에 자동으로 넣는** 방식이 현실적입니다. (아직 구현하지 않음. 아래 `YT_DATA_KEY` 자리에는 위 `YT_API_KEY`를 쓰면 됩니다.)
 
 ```js
 const LASTFM_KEY = '<Last.fm API 키>';        // https://www.last.fm/api  (무료)
-const YT_DATA_KEY = '<YouTube Data API 키>';   // Google Cloud Console (무료 일 10,000 유닛)
+const YT_DATA_KEY = '<YouTube Data API 키>';   // 위 ②의 키
 
-// 신청곡 제목이 "아티스트 - 제목" 이 아니면 정확도가 떨어짐 → 제목 메모를 그렇게 쓰거나, 관리자가 제목을 다듬게 안내
 async function prefetchSimilar(pick) {
   if (pick.by === '비슷한 곡') return;               // 자동 추천이 꼬리물지 않게 한 번만
   const m = (pick.title || '').split(/\s[-–—]\s/);
@@ -243,7 +228,7 @@ async function prefetchSimilar(pick) {
 
   for (const c of cands) {                            // 유사도 높은 순
     if (Number(c.match) < 0.5) break;
-    if ([...s.defaultPlaylist, ...s.queue].some(x => x.title.indexOf(c.name) >= 0)) continue; // 이미 있는 곡 제외
+    if ([...s.defaultPlaylist, ...s.queue].some(x => x.title.indexOf(c.name) >= 0)) continue;
     const q = c.artist.name + ' ' + c.name + ' official';
     const yt = await (await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video'
       + '&videoCategoryId=10&maxResults=1&q=' + encodeURIComponent(q) + '&key=' + YT_DATA_KEY)).json();
@@ -258,20 +243,18 @@ async function prefetchSimilar(pick) {
 }
 ```
 
-- 유사도(`match`) 문턱값, 신청곡 하나당 몇 곡까지 붙일지는 취향껏 조정하세요. `by: '비슷한 곡'` 이라 손님 화면 대기열에도 구분돼 보입니다.
-- **API 키 주의**: 브라우저 코드에 키가 그대로 보입니다. Google Cloud 설정에서 **HTTP 리퍼러 제한**(`https://<아이디>.github.io/*`)을 걸고, YouTube Data API는 사용량 알림을 켜 두세요. 더 안전하게 하려면 Firebase Cloud Functions 프록시를 두고 키를 서버에만 둡니다.
-- **쿼터**: YouTube Data API 무료 쿼터는 하루 10,000 유닛, `search.list` 1회 = 100 유닛 → 하루 약 100회 검색. Last.fm은 무료입니다.
-- 유튜브 재생 오류는 이미 `onError` → 자동 건너뛰기로 처리되니, 추천된 영상이 임베드 불가여도 멈추지 않습니다.
-
 ---
 
-## 5. 알려진 제한 사항
+## 7. 알려진 제한 사항
 
-- **로컬 테스트 모드(localStorage + BroadcastChannel)** 는 같은 브라우저의 두 탭에서만 동작합니다. 실제 손님 폰 ↔ 매장 기기는 2장의 Firebase 배포가 필요합니다.
+- **검색 API 키는 브라우저 코드에 그대로 보입니다.** Google Cloud에서 HTTP 리퍼러 제한(`https://raonface-boop.github.io/*`)과 YouTube Data API v3 전용 설정이 걸려 있어 다른 주소에서는 쓸 수 없습니다. 더 안전하게 하려면 Firebase Cloud Functions 프록시를 두고 키를 서버에만 둡니다.
+- **YouTube Data API 쿼터**는 하루 10,000유닛(검색 약 100회). 같은 검색어는 10분 캐시로 아껴 쓰지만 손님이 많으면 하루 중에 한도가 찰 수 있고, 그때는 링크 직접 신청으로 안내가 바뀝니다.
+- **Firebase 테스트 모드 규칙은 2027-01-30에 만료**됩니다. 위 4장의 규칙으로 미리 교체하세요.
+- **Firebase 주소를 아는 사람이면 상태를 고칠 수 있는 테스트 모드**입니다. 매출·개인정보는 없지만, 나중에 Anonymous Auth + App Check로 좁히는 것을 권장합니다.
 - **유튜브 재생에는 인터넷이 필요**하고, 임베드가 막힌 영상(일부 공식 MV·저작권 설정)은 재생할 수 없습니다 → `onError`(101/150 등) 또는 40초 무응답 시 자동 건너뛰고 다음 곡으로 넘어갑니다. 기본 플레이리스트 15곡(이문세 단곡 · 공식 음원 채널)은 oEmbed 200으로 확인한 공개 영상이지만, 임베드 허용 여부는 유튜브가 언제든 바꿀 수 있어 **매장에서 한 번씩 직접 재생해 보고 안 되는 곡은 빼야 합니다.**
+- **검색 결과의 원곡 판별은 규칙 기반 점수**입니다. `- Topic`(공식 음원) 채널이 최우선이라 대부분 원곡이 올라오지만, 원곡자의 리메이크 앨범이나 다른 가수의 커버가 `- Topic`으로 올라온 경우(예: `소주 한 잔`의 Yang Da Il - Topic)까지는 제목만으로 완벽히 구분하지 못합니다. 손님이 카드의 채널명·썸네일을 보고 고를 수 있습니다.
 - **브라우저 자동재생 정책**: 첫 재생은 `▶ 오후 5시 시작` 버튼 탭(사용자 제스처)이 꼭 필요합니다. 페이지를 새로고침하면 다시 눌러야 합니다.
 - **화면 꺼짐 방지(Wake Lock)** 는 https 또는 localhost에서만 동작합니다.
 - **제목 자동 확인(oEmbed)** 과 **QR 이미지 생성(api.qrserver.com → quickchart.io)** 은 외부 무료 API라, 막히면 제목은 직접 입력하고 QR은 다른 생성기를 쓰면 됩니다.
 - **플레이어 탭은 한 기기에서 하나만** 여세요. 새로고침하면 그 세션의 '지금 재생 중' 표시는 초기화됩니다.
 - 유튜브 광고가 붙을 수 있고, 매장에서의 공개 재생(유튜브 약관·음원 저작권)은 별도 확인이 필요한 부분입니다.
-- 상태 저장 키 `nogari_jukebox_state_v1` / 채널 `nogari-jukebox` 는 두 파일에서 동일해야 합니다.
