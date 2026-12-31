@@ -245,10 +245,19 @@
   .qr-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .qr-box #qrPlaceholder { font-size: 12.5px; color: var(--blue-muted); line-height: 1.55; }
 
-  /* ── 로그 ──────────────────────────────────────────────────────── */
+  /* ── 로그 (영구 진단 로그 · 최대 50줄) ────────────────────────── */
   .log { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow: auto; }
   .log li { display: flex; gap: 10px; font-size: 12.5px; color: var(--blue-muted); line-height: 1.45; }
-  .log-time { flex: none; color: var(--blue-faint); font-variant-numeric: tabular-nums; }
+  .log li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .log-time { flex: none; color: var(--blue-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .log li.log-sep { color: var(--blue); font-weight: 800; }
+  .log li.log-sep .log-time { color: var(--blue); }
+  .log-clear {
+    flex: none; align-self: center; min-height: 32px; padding: 4px 12px; border-radius: 99px;
+    background: var(--paper); border: 1.5px solid var(--blue); color: var(--blue);
+    font-size: 11.5px; font-weight: 800; white-space: nowrap; box-shadow: 1px 1px 0 var(--blue);
+  }
+  .log-clear:active { transform: translate(1px, 1px); box-shadow: none; background: var(--blue-soft); }
 
   /* ── 분위기 프리셋 6종 + 생일축하 즉시 틀기 ───────────────────── */
   .mood-card {
@@ -453,7 +462,7 @@
     </section>
 
     <section class="card" aria-labelledby="logTitle">
-      <h2 class="panel-title" id="logTitle"><span>최근 상태</span></h2>
+      <h2 class="panel-title" id="logTitle"><span>최근 상태</span><button id="logClearBtn" class="log-clear" type="button" aria-label="진단 로그 지우기">로그 지우기</button></h2>
       <ul id="logList" class="log"></ul>
     </section>
   </div>
@@ -796,6 +805,7 @@
     let refreshTimer = null;
     let refreshSeq = 0;
     let sse = null;
+    const pongWaiters = [];   // 같은 브라우저의 다른 플레이어 탭 생존 확인용
 
     try { channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(CHANNEL_NAME) : null; }
     catch (e) { channel = null; }
@@ -1035,9 +1045,40 @@
     if (channel) {
       channel.onmessage = function (ev) {
         const msg = ev.data;
-        if (!msg || msg.type !== 'state' || msg.from === TAB_ID) return;
+        if (!msg) return;
+        // 다른 플레이어 탭이 살아 있는지 확인(ping → pong)
+        if (msg.type === 'ping' && msg.from !== TAB_ID) {
+          try { channel.postMessage({ type: 'pong', from: TAB_ID }); } catch (e) {}
+          return;
+        }
+        if (msg.type === 'pong' && msg.from !== TAB_ID) {
+          const ws = pongWaiters.splice(0);
+          ws.forEach(function (w) { try { w(true); } catch (e) {} });
+          return;
+        }
+        if (msg.type !== 'state' || msg.from === TAB_ID) return;
         if (accept(normalize(msg.state))) { write(cache); emit('broadcast'); }
       };
+    }
+
+    // 다른 플레이어 탭이 waitMs 안에 pong을 보내면 true, 없으면 false
+    function pingOthers(waitMs) {
+      if (!channel) return Promise.resolve(false);
+      return new Promise(function (resolve) {
+        let done = false;
+        const waiter = function (alive) {
+          if (done) return;
+          done = true;
+          resolve(!!alive);
+        };
+        pongWaiters.push(waiter);
+        try { channel.postMessage({ type: 'ping', from: TAB_ID }); } catch (e) {}
+        setTimeout(function () {
+          const i = pongWaiters.indexOf(waiter);
+          if (i >= 0) pongWaiters.splice(i, 1);
+          waiter(false);
+        }, waitMs || 300);
+      });
     }
     window.addEventListener('storage', function (ev) {
       if (ev.key !== STORAGE_KEY || !ev.newValue) return;
@@ -1074,7 +1115,8 @@
 
     return {
       get: get, update: update, subscribe: subscribe, onStatus: onStatus,
-      refresh: refreshRemote, remote: function () { return remoteReachable; }
+      refresh: refreshRemote, remote: function () { return remoteReachable; },
+      pingOthers: pingOthers
     };
   })();
 
@@ -1621,6 +1663,7 @@
   let userPaused = false;    // 사용자가 일시정지/완전 정지한 상태 — 워치독·이벤트가 멋대로 다시 틀지 않게 보호
   let loadToken = 0;
   let watchdog = null;
+  let endFallbackTimer = null;   // ST_ENDED 누락 방지 타이머
   let errorSkipTimer = null;
   let retryTimer = null;
   let consecutiveErrors = 0;
@@ -1633,7 +1676,15 @@
   let wakeLock = null;
   let wakeWanted = false;
 
-  const logs = [];
+  /* =====================================================================
+   * 4-1. 영구 진단 로그 (localStorage 'nogari_diag_log_v1' · 최대 50줄)
+   *   - 갤럭시 Brave 백그라운드 절전으로 페이지가 새로 열려도 직전 세션 로그가 남는다.
+   *   - 페이지가 열릴 때마다 '── 페이지 새로 열림 ──' 구분선을 1줄 넣어 리로드 시각을 구분한다.
+   * ===================================================================== */
+  const DIAG_LOG_KEY = 'nogari_diag_log_v1';
+  const DIAG_LOG_MAX = 50;
+  const DIAG_SEP_TEXT = '── 페이지 새로 열림 ──';
+  let diagLog = [];   // 오래된 순. { t: 'MM/DD HH:MM:SS', m: '메시지', sep?: true }
 
   const $ = function (id) { return document.getElementById(id); };
 
@@ -1642,27 +1693,215 @@
     const d = new Date();
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
   }
+  function nowStamp() {
+    const d = new Date();
+    return pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + nowTime();
+  }
 
-  function log(msg) {
-    logs.unshift({ time: nowTime(), msg: msg });
-    if (logs.length > 14) logs.pop();
-    renderLog();
+  function loadDiagLog() {
+    try {
+      const raw = window.localStorage.getItem(DIAG_LOG_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(function (x) { return x && typeof x.m === 'string'; }).map(function (x) {
+        return { t: String(x.t || ''), m: x.m, sep: !!x.sep };
+      }).slice(-DIAG_LOG_MAX);
+    } catch (e) { return []; }
+  }
+
+  function saveDiagLog() {
+    try { window.localStorage.setItem(DIAG_LOG_KEY, JSON.stringify(diagLog)); } catch (e) {}
   }
 
   function renderLog() {
     const ul = $('logList');
+    if (!ul) return;
     ul.textContent = '';
-    logs.forEach(function (l) {
+    for (let i = diagLog.length - 1; i >= 0; i--) {   // 최신 로그가 위로
+      const l = diagLog[i];
       const li = document.createElement('li');
+      if (l.sep) li.className = 'log-sep';
       const t = document.createElement('span');
       t.className = 'log-time';
-      t.textContent = l.time;
+      t.textContent = l.t;
       const m = document.createElement('span');
-      m.textContent = l.msg;
+      m.textContent = l.m;
       li.appendChild(t);
       li.appendChild(m);
       ul.appendChild(li);
+    }
+  }
+
+  function log(msg) {
+    diagLog.push({ t: nowStamp(), m: String(msg) });
+    while (diagLog.length > DIAG_LOG_MAX) diagLog.shift();
+    saveDiagLog();
+    renderLog();
+  }
+
+  function clearDiagLog() {
+    diagLog = [];
+    try { window.localStorage.removeItem(DIAG_LOG_KEY); } catch (e) {}
+    renderLog();
+  }
+
+  // 화면 숨김/복귀 · 페이지 종료 직전 · 로그 지우기 버튼
+  function bindDiagEvents() {
+    document.addEventListener('visibilitychange', function () {
+      log(document.visibilityState === 'hidden' ? '👁 화면 숨김 (백그라운드)' : '👁 화면 복귀 (표시)');
     });
+    window.addEventListener('pagehide', function () {
+      log('🚪 pagehide · 페이지 종료/폐기 직전');
+    });
+    const clr = $('logClearBtn');
+    if (clr) clr.addEventListener('click', function () { clearDiagLog(); });
+  }
+
+  /* =====================================================================
+   * 4-2. ST_ENDED 누락 방지 타이머
+   *   - 곡이 ST_PLAYING 으로 들어가면 남은 시간 + 5초 뒤에 확인해,
+   *     ST_ENDED 이거나 currentTime >= duration - 2 이면 다음 곡으로 강제 전환한다.
+   *   - 일시정지·완전정지·오류·다음 곡 전환 시 즉시 해제한다.
+   * ===================================================================== */
+  function clearEndFallback() {
+    if (endFallbackTimer) { clearTimeout(endFallbackTimer); endFallbackTimer = null; }
+  }
+
+  function scheduleEndFallback(retry) {
+    clearEndFallback();
+    if (!player || !current || userPaused) return;
+    let dur = 0, cur = 0;
+    try { dur = Number(player.getDuration()); } catch (e) { dur = 0; }
+    try { cur = Number(player.getCurrentTime()); } catch (e) { cur = 0; }
+    if (!isFinite(dur) || !(dur > 0)) {
+      // 길이를 아직 못 읽었으면(라이브·로딩 직후) 잠시 뒤 한 번만 더 시도
+      if (!retry) {
+        endFallbackTimer = setTimeout(function () {
+          endFallbackTimer = null;
+          scheduleEndFallback(true);
+        }, 2000);
+      }
+      return;
+    }
+    const remainSec = Math.max(0, dur - cur);
+    const waitMs = remainSec * 1000 + 5000;
+    const token = loadToken;
+    const vid = current.videoId;
+    log('⏱ 종료 감지 예약: ' + Math.round(remainSec) + '초 + 5초');
+    endFallbackTimer = setTimeout(function () {
+      endFallbackTimer = null;
+      if (userPaused || !player || !current) return;
+      if (token !== loadToken || vid !== current.videoId) return;   // 다른 곡으로 바뀜·정지·오류
+      let st = -1, cur2 = 0, dur2 = 0;
+      try { st = player.getPlayerState(); } catch (e) {}
+      try { cur2 = Number(player.getCurrentTime()); } catch (e) { cur2 = 0; }
+      try { dur2 = Number(player.getDuration()); } catch (e) { dur2 = 0; }
+      const finished = (st === ST_ENDED) || (isFinite(dur2) && dur2 > 0 && cur2 >= dur2 - 2);
+      if (!finished) {
+        if (st === ST_PLAYING || st === ST_BUFFERING) {
+          scheduleEndFallback(true);   // 아직 재생 중 — 남은 시간으로 다시 예약
+        } else {
+          log('⏱ 종료 감지 타이머 해제 (상태 ' + st + ' · 아직 끝 아님)');
+        }
+        return;
+      }
+      isPlaying = false;
+      loading = false;
+      lastKnownState = ST_ENDED;
+      if (birthdayMode) {
+        birthdayMode = false;
+        log('🎂 생일축하 끝(종료 신호 누락 감지) — 원래 대기열/분위기로 복귀');
+        render();
+        playNext('생일축하 끝 · 원래 재생 복귀');
+        return;
+      }
+      log('⏱ ST_ENDED 누락 감지 — 다음 곡으로 강제 전환');
+      render();
+      playNext('백그라운드 자동 전환');
+    }, waitMs);
+  }
+
+  /* =====================================================================
+   * 4-3. Media Session API — 안드로이드 Brave 백그라운드 메모리 킬 방지
+   *   - 메타데이터·재생 상태를 갱신해 잠금화면/알림바에서 제어할 수 있게 한다.
+   * ===================================================================== */
+  function mediaSessionSupported() {
+    return ('mediaSession' in navigator);
+  }
+
+  function absUrl(path) {
+    try { return new URL(path, location.href).href; } catch (e) { return path; }
+  }
+
+  function setMediaMetadata(track) {
+    if (!mediaSessionSupported() || typeof MediaMetadata === 'undefined') return;
+    try {
+      const title = (track && (track.title || track.videoId)) || '서부시장 노가리집 주크박스';
+      const artist = (track && track.by) ? track.by : '서부시장 노가리집';
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: title,
+        artist: artist,
+        album: '서부시장 노가리집 주크박스',
+        artwork: [
+          { src: absUrl('icon-192.png'), sizes: '192x192', type: 'image/png' },
+          { src: absUrl('icon-512.png'), sizes: '512x512', type: 'image/png' }
+        ]
+      });
+    } catch (e) {}
+  }
+
+  function clearMediaMetadata() {
+    if (!mediaSessionSupported()) return;
+    try { navigator.mediaSession.metadata = null; } catch (e) {}
+  }
+
+  function setMediaPlaybackState(state) {
+    if (!mediaSessionSupported()) return;
+    try { navigator.mediaSession.playbackState = state; } catch (e) {}
+  }
+
+  function setupMediaSession() {
+    if (!mediaSessionSupported() || !navigator.mediaSession.setActionHandler) return;
+    const safe = function (action, fn) {
+      try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {}
+    };
+    safe('play', function () {
+      log('🔔 알림바·잠금화면 「재생」');
+      mediaPlayAction();
+    });
+    safe('pause', function () {
+      log('🔔 알림바·잠금화면 「일시정지」');
+      mediaPauseAction();
+    });
+    safe('nexttrack', function () {
+      log('🔔 알림바·잠금화면 「다음 곡」');
+      mediaNextAction();
+    });
+  }
+
+  function mediaPlayAction() {
+    if (!playerReady || !player) { pendingStart = true; return; }
+    if (!current) { beginPlayback(); return; }
+    let st = -1;
+    try { st = player.getPlayerState(); } catch (e) {}
+    if (st === ST_ENDED || lastKnownState === ST_ENDED) { userPaused = false; playNext('잠금화면 재생'); return; }
+    const playingNow = (st === ST_PLAYING || st === ST_BUFFERING) || isPlaying || loading;
+    if (playingNow) return;
+    resumePlayback();
+  }
+
+  function mediaPauseAction() {
+    if (!playerReady || !player) return;
+    if (!current) return;
+    pausePlayback();
+  }
+
+  function mediaNextAction() {
+    if (!playerReady || !player) { pendingStart = true; return; }
+    consecutiveErrors = 0;
+    clearTimeout(retryTimer); retryTimer = null;
+    playNext('잠금화면 다음 곡');
   }
 
   function setNotice(text, kind) {
@@ -1730,11 +1969,15 @@
       isPlaying = true;
       loading = false;
       consecutiveErrors = 0;
+      setMediaPlaybackState('playing');
+      scheduleEndFallback();   // 백그라운드에서 ST_ENDED가 누락돼도 다음 곡으로 넘어가게
       render();
     } else if (st === ST_ENDED) {
       clearWatchdog();
+      clearEndFallback();
       isPlaying = false;
       loading = false;
+      log('🎵 ST_ENDED' + (userPaused ? ' · 정지 상태라 무시' : ''));
       if (userPaused) { render(); return; }  // 완전 정지(stopVideo) 뒤 늦게 오는 ENDED는 무시
       if (birthdayMode) {
         birthdayMode = false;
@@ -1747,8 +1990,11 @@
       playNext('곡 종료');
     } else if (st === ST_PAUSED) {
       clearWatchdog();
+      clearEndFallback();
       isPlaying = false;
       loading = false;
+      log('⏸ ST_PAUSED' + (userPaused ? ' · 정지 상태' : ''));
+      setMediaPlaybackState(current ? 'paused' : 'none');
       render();
     } else if (st === ST_BUFFERING) {
       if (userPaused) { try { if (player) player.pauseVideo(); } catch (err) {} return; }
@@ -1774,10 +2020,11 @@
     loading = false;
     isPlaying = false;
     clearWatchdog();
+    clearEndFallback();
     const token = ++loadToken;          // 이번 로드는 무효 처리 (워치독·건너뛰기 타이머 구분용)
     consecutiveErrors++;
     const title = current ? (current.title || current.videoId) : '알 수 없는 곡';
-    log('재생 불가: ' + title + ' [' + reason + ']');
+    log('재생 불가: ' + title + ' [' + reason + ' · onPlayerError code ' + code + ']');
     if (birthdayMode) {
       // 생일축하 곡이 재생 불가면 목록의 다음 생일곡을 시도하고, 모두 안 되면 원래 재생으로 돌아간다
       setNotice('"' + title + '" 재생 불가(' + reason + ') → 다른 생일축하 곡을 시도합니다.', 'warn');
@@ -1819,6 +2066,7 @@
 
   function loadVideo(videoId) {
     clearWatchdog();
+    clearEndFallback();
     loading = true;
     isPlaying = false;
     const token = ++loadToken;
@@ -1899,6 +2147,7 @@
     birthdayMode = false;
     clearPlainNotice();
     clearWatchdog();
+    clearEndFallback();
     if (errorSkipTimer) { clearTimeout(errorSkipTimer); errorSkipTimer = null; }
 
     const s = Store.get();
@@ -1962,6 +2211,8 @@
     current = { videoId: pick.videoId, title: pick.title || '', by: pick.by || '', source: source };
     if (source === 'default') lastDefaultVideoId = pick.videoId;
     if (source === 'queue' || source === 'radio' || source === 'birthday') rememberRecent(pick.videoId);
+    // 잠금화면·알림바(Media Session)에 지금 곡을 표시한다
+    setMediaMetadata(current);
 
     const nowPlaying = {
       id: pick.id || ('p_' + pick.videoId),
@@ -2048,10 +2299,13 @@
 
   function stopWithNotice(text, kind) {
     clearWatchdog();
+    clearEndFallback();
     loadToken++;
     current = null;
     isPlaying = false;
     loading = false;
+    setMediaPlaybackState('none');
+    clearMediaMetadata();
     Store.update(function (d) { d.nowPlaying = null; });
     setNotice(text, kind);
     render();
@@ -2063,6 +2317,7 @@
     userPaused = true;
     birthdayMode = false;
     clearWatchdog();
+    clearEndFallback();
     clearTimeout(retryTimer); retryTimer = null;
     clearTimeout(errorSkipTimer); errorSkipTimer = null;
     pendingStart = false;
@@ -2075,6 +2330,8 @@
       try { player.stopVideo(); } catch (e) {}
     }
     current = null;
+    setMediaPlaybackState('none');
+    clearMediaMetadata();
     Store.update(function (d) { d.nowPlaying = null; });
     setNotice('정지했어요. ▶ 재생이나 ▶ 오후 5시 시작을 누르면 다시 재생돼요.', '');
     log('■ 완전 정지' + (reason ? ' · ' + reason : ''));
@@ -2109,6 +2366,37 @@
     userPaused = false;
     consecutiveErrors = 0;
     playNext('시작');
+  }
+
+  // ── 일시정지 (버튼·잠금화면 공용) : 상태값이 어떻든 확실히 pauseVideo()를 부르고 UI를 즉시 바꾼다 ──
+  function pausePlayback() {
+    userPaused = true;
+    clearWatchdog();
+    clearEndFallback();
+    clearTimeout(retryTimer); retryTimer = null;
+    clearTimeout(errorSkipTimer); errorSkipTimer = null;
+    loadToken++;                       // 대기 중이던 워치독 콜백 무효화
+    isPlaying = false;
+    loading = false;
+    try { player.pauseVideo(); } catch (e) {}
+    // pauseVideo()가 바로 안 먹는 경우(모바일 Brave)를 위해 잠시 뒤 한 번 더
+    setTimeout(function () {
+      if (userPaused && player) { try { player.pauseVideo(); } catch (e) {} }
+    }, 150);
+    setMediaPlaybackState(current ? 'paused' : 'none');
+    log('일시정지');
+    render();
+  }
+
+  // ── 재생 / 이어하기 (버튼·잠금화면 공용) ──
+  function resumePlayback() {
+    userPaused = false;
+    clearPlainNotice();
+    clearTimeout(retryTimer); retryTimer = null;
+    try { player.playVideo(); } catch (e) {}
+    setMediaPlaybackState('playing');
+    log('재생');
+    render();
   }
 
   /* =====================================================================
@@ -2468,34 +2756,11 @@
         isPlaying || loading ||
         (!userPaused && (lastKnownState === ST_PLAYING || lastKnownState === ST_BUFFERING));
 
-      if (playingNow) {
-        // ── 일시정지 : 상태값이 어떻든 확실히 pauseVideo()를 부르고 UI를 즉시 바꾼다 ──
-        userPaused = true;
-        clearWatchdog();
-        clearTimeout(retryTimer); retryTimer = null;
-        clearTimeout(errorSkipTimer); errorSkipTimer = null;
-        loadToken++;                       // 대기 중이던 워치독 콜백 무효화
-        isPlaying = false;
-        loading = false;
-        try { player.pauseVideo(); } catch (e) {}
-        // pauseVideo()가 바로 안 먹는 경우(모바일 Brave)를 위해 잠시 뒤 한 번 더
-        setTimeout(function () {
-          if (userPaused && player) { try { player.pauseVideo(); } catch (e) {} }
-        }, 150);
-        log('일시정지');
-        render();
-        return;
-      }
+      if (playingNow) { pausePlayback(); return; }
 
       if (st === ST_ENDED || lastKnownState === ST_ENDED) { userPaused = false; playNext('수동'); return; }
 
-      // ── 재생 / 이어하기 ──
-      userPaused = false;
-      clearPlainNotice();
-      clearTimeout(retryTimer); retryTimer = null;
-      try { player.playVideo(); } catch (e) {}
-      log('재생');
-      render();
+      resumePlayback();
     });
 
     // 완전 정지 — 어떤 상태에서도 확실히 끊고 대기 상태로
@@ -2760,15 +3025,37 @@
    * 13. 시작
    * ===================================================================== */
   function init() {
+    // 영구 진단 로그 복원 + '페이지 새로 열림' 구분선
+    // (갤럭시 Brave가 백그라운드에서 페이지를 새로 열어도 직전 세션 로그가 남고, 리로드 시각이 구분된다)
+    diagLog = loadDiagLog();
+    diagLog.push({ t: nowStamp(), m: DIAG_SEP_TEXT, sep: true });
+    while (diagLog.length > DIAG_LOG_MAX) diagLog.shift();
+    saveDiagLog();
+    bindDiagEvents();
+
     // 플레이어 탭은 소리를 내는 유일한 창구 — 열릴 때 이전 세션의 '재생 중' 표시를 지운다.
     // (두 번째 플레이어 탭을 같이 열면 서로 소리가 겹치니 한 탭만 열어 주세요.)
-    Store.update(function (d) { d.nowPlaying = null; });
+    // 단, 다른 플레이어 탭이 방금까지 살아 있었으면 그 탭이 쓰던 재생 표시는 덮어쓰지 않는다.
+    Store.pingOthers(350).then(function (otherTabAlive) {
+      if (otherTabAlive) {
+        log('다른 플레이어 탭이 열려 있어 이전 세션 재생 표시 유지');
+        return null;
+      }
+      let cleared = null;
+      return Store.update(function (d) {
+        cleared = d.nowPlaying || null;
+        d.nowPlaying = null;
+      }).then(function () {
+        if (cleared) log('이전 세션 재생 상태 초기화' + (cleared.title ? ' — ' + cleared.title : ''));
+      });
+    });
 
     Store.subscribe(function () { render(); });
     Store.onStatus(function (ok) {
       log(ok ? 'Firebase 실시간 연결됨 (손님 신청곡 자동 수신)' : 'Firebase 연결 끊김 — 이 기기에만 저장 중');
     });
     bindUi();
+    setupMediaSession();
     renderLog();
     updateWakeBtn();
     if (migratedFromLegacy) log('기본곡을 새 이문세 프리셋(25곡 · 셔플)으로 자동 교체했어요');
