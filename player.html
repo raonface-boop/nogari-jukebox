@@ -134,6 +134,9 @@
   .ctrl.wake { flex-direction: column; gap: 2px; font-size: 14px; }
   .ctrl.wake .wake-state { font-size: 12px; font-weight: 700; color: var(--faint); }
   .ctrl.wake.on .wake-state { color: var(--amber); }
+  .ctrl.wide { grid-column: 1 / -1; }
+  .ctrl.danger { border-color: rgba(224, 113, 90, .5); color: #f0a897; background: rgba(224, 113, 90, .08); }
+  .ctrl.danger:active { background: rgba(224, 113, 90, .2); }
 
   .notice {
     padding: 12px 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line);
@@ -244,6 +247,7 @@
       <button id="nextBtn" class="ctrl" type="button">⏭ 다음 곡</button>
       <button id="shuffleBtn" class="ctrl" type="button" aria-pressed="false">🔀 셔플 꺼짐</button>
       <button id="backBtn" class="ctrl" type="button">↩ 기본 플레이리스트 복귀</button>
+      <button id="stopBtn" class="ctrl wide danger" type="button">■ 완전 정지</button>
     </section>
 
     <div id="notice" class="notice" role="status" aria-live="polite"></div>
@@ -259,7 +263,7 @@
 
     <section class="card" aria-labelledby="plTitleH">
       <h2 class="panel-title" id="plTitleH"><span>매장 기본 플레이리스트</span><span class="count" id="plCount">0곡</span></h2>
-      <p class="panel-sub">신청곡이 없을 때 순서대로(또는 셔플로) 계속 반복돼요. 처음 8곡은 예시예요 — 재생이 안 되는 곡은 ✕로 빼고 가게 곡으로 바꿔 주세요.</p>
+      <p class="panel-sub">신청곡이 없을 때 순서대로(또는 셔플로) 계속 반복돼요. 기본으로 이문세 대표곡 15곡이 들어 있어요 — 재생이 안 되는 곡은 ✕로 빼고 가게 곡으로 바꿔 주세요.</p>
       <ol class="list" id="plList"></ol>
       <div class="empty" id="plEmpty">기본곡이 없어요. 아래에 유튜브 링크를 넣어 추가해 주세요.</div>
       <div class="add-box">
@@ -314,17 +318,31 @@
 
   const ST_PLAYING = 1, ST_PAUSED = 2, ST_BUFFERING = 3, ST_ENDED = 0;
 
-  // 매장 기본 플레이리스트 초기 샘플 (guest.html과 같은 목록 — 첫 실행 때만 쓰임)
+  // 매장 기본 플레이리스트 (guest.html과 같은 목록 — 첫 실행 때만 쓰임)
+  // 이문세 공식 음원(Lee Moon Sae - Topic 채널) 단곡 15곡. 메들리·모음집·라이브 아님.
   const DEFAULT_PLAYLIST = [
-    { videoId: 'MRrXRlVd0P0', title: '나훈아 – 테스형!' },
-    { videoId: 'P3Gde3RwTzA', title: '장윤정 – 어머나' },
-    { videoId: 'LKQ-18LoFQk', title: '임영웅 – 사랑은 늘 도망가' },
-    { videoId: '9bZkp7q19f0', title: 'PSY – 강남스타일' },
-    { videoId: 'tXV7dfvSefo', title: '버스커버스커 – 벚꽃 엔딩' },
-    { videoId: 'mezYFe9DLRk', title: '이문세 – 광화문 연가' },
-    { videoId: 'jeqdYqsrsA0', title: 'IU – 좋은 날' },
-    { videoId: 'fJ9rUzIMcZQ', title: 'Queen – Bohemian Rhapsody' }
+    { videoId: 'eNXYBvCznks', title: '이문세 – 광화문 연가' },
+    { videoId: 'vO2Ve4nhNtk', title: '이문세 – 붉은 노을' },
+    { videoId: 'jdwGke-kWzs', title: '이문세 – 옛사랑' },
+    { videoId: 'LrMnzL7Qw2o', title: '이문세 – 가로수 그늘 아래 서면' },
+    { videoId: 'sclOqrS8WNQ', title: '이문세 – 소녀' },
+    { videoId: '9BTUcgaRgIw', title: '이문세 – 조조할인' },
+    { videoId: 'mf1a6VfspKg', title: '이문세 – 깊은 밤을 날아서' },
+    { videoId: 'dserjclvVsY', title: '이문세 – 사랑이 지나가면' },
+    { videoId: 'ezIudy9R_68', title: '이문세 – 난 아직 모르잖아요' },
+    { videoId: 'jlYnPftylY4', title: '이문세 – 이별 이야기' },
+    { videoId: 'k86b7E8ZVZ0', title: '이문세 – 가을이 오면' },
+    { videoId: 'QqNglLePifg', title: '이문세 – 기억이란 사랑보다' },
+    { videoId: 'BGq7A1kUCl4', title: '이문세 – 알 수 없는 인생' },
+    { videoId: 'b0M56kvLuXs', title: '이문세 – 빗속에서' },
+    { videoId: 'pWCM5GA6DiY', title: '이문세 – 애수' }
   ];
+
+  // 기본곡 목록 버전 — 목록이 바뀌면 올린다.
+  // 1: 옛 예시 8곡(나훈아·장윤정·임영웅…) / 2: 이문세 대표곡 15곡
+  const DEFAULT_PLAYLIST_VERSION = 2;
+  const LEGACY_DEFAULT_IDS_V1 = ['MRrXRlVd0P0', 'P3Gde3RwTzA', 'LKQ-18LoFQk', '9bZkp7q19f0', 'tXV7dfvSefo', 'mezYFe9DLRk', 'jeqdYqsrsA0', 'fJ9rUzIMcZQ'];
+  let migratedFromLegacy = false;   // 옛 예시 8곡을 자동 교체했는지 (init에서 로그로 알림)
 
   /* =====================================================================
    * 1. 상태 모양 / 정리 (guest.html과 동일)
@@ -332,6 +350,7 @@
   function defaultState() {
     return {
       v: 1,
+      plVer: DEFAULT_PLAYLIST_VERSION,
       rev: 0,
       updatedAt: 0,
       queue: [],
@@ -367,6 +386,7 @@
     const base = defaultState();
     return {
       v: 1,
+      plVer: Number(raw.plVer) || 1,
       rev: Number(raw.rev) || 0,
       updatedAt: Number(raw.updatedAt) || 0,
       queue: (Array.isArray(raw.queue) ? raw.queue : []).map(cleanItem).filter(Boolean).slice(0, 100),
@@ -379,6 +399,27 @@
         qrUrl: (raw.settings && typeof raw.settings.qrUrl === 'string') ? raw.settings.qrUrl.slice(0, 500) : ''
       }
     };
+  }
+
+  // 저장된 기본 플레이리스트가 '손대지 않은 옛 예시 8곡' 그대로면 새 기본곡(이문세 15곡)으로 자동 교체한다.
+  // 사용자가 곡을 추가·삭제·순서변경한 목록이면 건드리지 않는다.
+  function migrateDefaultPlaylist(st) {
+    if (!st) return false;
+    if ((Number(st.plVer) || 1) >= DEFAULT_PLAYLIST_VERSION) return false;
+    const pl = st.defaultPlaylist || [];
+    const untouchedLegacy = pl.length === LEGACY_DEFAULT_IDS_V1.length && pl.every(function (x, i) {
+      return x && x.videoId === LEGACY_DEFAULT_IDS_V1[i];
+    });
+    if (untouchedLegacy) {
+      st.defaultPlaylist = defaultState().defaultPlaylist;
+      if (st.nowPlaying && !st.defaultPlaylist.some(function (x) { return x.videoId === st.nowPlaying.videoId; })) {
+        st.nowPlaying = null;
+      }
+      migratedFromLegacy = true;
+    }
+    st.plVer = DEFAULT_PLAYLIST_VERSION;
+    st.updatedAt = Date.now();
+    return true;
   }
 
   /* =====================================================================
@@ -409,7 +450,11 @@
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (!raw) return null;
-        return normalize(JSON.parse(raw));
+        const st = normalize(JSON.parse(raw));
+        if (st && migrateDefaultPlaylist(st)) {
+          try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
+        }
+        return st;
       } catch (e) { return null; }
     }
 
@@ -560,6 +605,8 @@
   let current = null;        // 지금 플레이어에 올라가 있는 곡 { videoId, title, by, source }
   let isPlaying = false;
   let loading = false;
+  let lastKnownState = -1;   // onPlayerStateChange로 받은 마지막 상태 (getPlayerState()가 늦거나 어긋날 때 대비)
+  let userPaused = false;    // 사용자가 일시정지/완전 정지한 상태 — 워치독·이벤트가 멋대로 다시 틀지 않게 보호
   let loadToken = 0;
   let watchdog = null;
   let errorSkipTimer = null;
@@ -655,7 +702,10 @@
 
   function onPlayerStateChange(e) {
     const st = e.data;
+    lastKnownState = st;
     if (st === ST_PLAYING) {
+      // 사용자가 일시정지/정지했는데 늦게 도착한 PLAYING 이벤트라면 곧바로 다시 멈춘다 (모바일 Brave 대비)
+      if (userPaused) { try { if (player) player.pauseVideo(); } catch (err) {} return; }
       clearWatchdog();
       isPlaying = true;
       loading = false;
@@ -665,6 +715,7 @@
       clearWatchdog();
       isPlaying = false;
       loading = false;
+      if (userPaused) { render(); return; }  // 완전 정지(stopVideo) 뒤 늦게 오는 ENDED는 무시
       render();
       playNext('곡 종료');
     } else if (st === ST_PAUSED) {
@@ -673,6 +724,7 @@
       loading = false;
       render();
     } else if (st === ST_BUFFERING) {
+      if (userPaused) { try { if (player) player.pauseVideo(); } catch (err) {} return; }
       loading = true;
       render();
     }
@@ -728,13 +780,13 @@
       return;
     }
     watchdog = setTimeout(function () {
-      if (token !== loadToken || !player) return;
+      if (token !== loadToken || !player || userPaused) return;
       const st = player.getPlayerState();
       if (st === ST_PLAYING) return;
       if (st === ST_BUFFERING) {
         // 아직 버퍼링 중이면 한 번 더 기다린 뒤, 그래도 재생이 시작되지 않으면 건너뛴다
         watchdog = setTimeout(function () {
-          if (token !== loadToken || !player) return;
+          if (token !== loadToken || !player || userPaused) return;
           const st2 = player.getPlayerState();
           if (st2 === ST_PLAYING) return;
           loading = false;
@@ -791,6 +843,7 @@
 
   function playNext(reason) {
     if (!playerReady || !player) { pendingStart = true; return; }
+    userPaused = false;
     clearWatchdog();
     if (errorSkipTimer) { clearTimeout(errorSkipTimer); errorSkipTimer = null; }
 
@@ -866,6 +919,28 @@
     render();
   }
 
+  // 완전 정지 — 어떤 상태에서도 확실히 끊고 대기 상태로 되돌린다.
+  function fullStop(reason) {
+    userPaused = true;
+    clearWatchdog();
+    clearTimeout(retryTimer); retryTimer = null;
+    clearTimeout(errorSkipTimer); errorSkipTimer = null;
+    pendingStart = false;
+    loadToken++;
+    isPlaying = false;
+    loading = false;
+    lastKnownState = -1;
+    if (player) {
+      try { player.pauseVideo(); } catch (e) {}
+      try { player.stopVideo(); } catch (e) {}
+    }
+    current = null;
+    Store.update(function (d) { d.nowPlaying = null; });
+    setNotice('정지했어요. ▶ 재생이나 ▶ 오후 5시 시작을 누르면 다시 재생돼요.', '');
+    log('■ 완전 정지' + (reason ? ' · ' + reason : ''));
+    render();
+  }
+
   function beginPlayback() {
     if (!playerReady || !player) {
       pendingStart = true;
@@ -876,17 +951,21 @@
     clearTimeout(retryTimer);
 
     if (current) {
-      const st = player.getPlayerState();
+      let st = -1;
+      try { st = player.getPlayerState(); } catch (e) {}
       if (st === ST_PLAYING || st === ST_BUFFERING) {
         setNotice('이미 재생 중이에요.', '');
         return;
       }
-      if (st === ST_PAUSED || st === 5 || st === -1) {
+      if (st === ST_PAUSED || st === 5 || st === -1 || lastKnownState === ST_PAUSED) {
+        userPaused = false;
         try { player.playVideo(); } catch (e) {}
+        render();
         return;
       }
       // ENDED 등 → 다음 곡
     }
+    userPaused = false;
     consecutiveErrors = 0;
     playNext('시작');
   }
@@ -1183,16 +1262,46 @@
     $('playPauseBtn').addEventListener('click', function () {
       if (!playerReady || !player) { pendingStart = true; return; }
       if (!current) { beginPlayback(); return; }
-      const st = player.getPlayerState();
-      if (st === ST_PLAYING || st === ST_BUFFERING) {
+
+      let st = -1;
+      try { st = player.getPlayerState(); } catch (e) {}
+      // getPlayerState()가 모바일 Brave에서 늦거나 어긋나도 놓치지 않게 내부 추적값까지 함께 본다
+      const playingNow = (st === ST_PLAYING || st === ST_BUFFERING) ||
+        isPlaying || loading ||
+        (!userPaused && (lastKnownState === ST_PLAYING || lastKnownState === ST_BUFFERING));
+
+      if (playingNow) {
+        // ── 일시정지 : 상태값이 어떻든 확실히 pauseVideo()를 부르고 UI를 즉시 바꾼다 ──
+        userPaused = true;
         clearWatchdog();
+        clearTimeout(retryTimer); retryTimer = null;
+        clearTimeout(errorSkipTimer); errorSkipTimer = null;
+        loadToken++;                       // 대기 중이던 워치독 콜백 무효화
+        isPlaying = false;
+        loading = false;
         try { player.pauseVideo(); } catch (e) {}
-      } else if (st === ST_ENDED) {
-        playNext('수동');
-      } else {
-        clearTimeout(retryTimer);
-        try { player.playVideo(); } catch (e) {}
+        // pauseVideo()가 바로 안 먹는 경우(모바일 Brave)를 위해 잠시 뒤 한 번 더
+        setTimeout(function () {
+          if (userPaused && player) { try { player.pauseVideo(); } catch (e) {} }
+        }, 150);
+        log('일시정지');
+        render();
+        return;
       }
+
+      if (st === ST_ENDED || lastKnownState === ST_ENDED) { userPaused = false; playNext('수동'); return; }
+
+      // ── 재생 / 이어하기 ──
+      userPaused = false;
+      clearTimeout(retryTimer); retryTimer = null;
+      try { player.playVideo(); } catch (e) {}
+      log('재생');
+      render();
+    });
+
+    // 완전 정지 — 어떤 상태에서도 확실히 끊고 대기 상태로
+    $('stopBtn').addEventListener('click', function () {
+      fullStop('수동 정지');
     });
 
     // 다음 곡
@@ -1376,6 +1485,7 @@
     bindUi();
     renderLog();
     updateWakeBtn();
+    if (migratedFromLegacy) log('기본곡을 이문세 대표곡 15곡으로 자동 교체했어요');
 
     apiWatchdog = setTimeout(function () {
       if (!playerReady) {
