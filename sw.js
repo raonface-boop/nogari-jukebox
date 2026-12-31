@@ -1,0 +1,90 @@
+/* 서부시장 노가리집 주크박스 — 최소 Service Worker
+ *
+ * 목적
+ *  - Brave/Chrome이 player.html을 "앱 설치"(standalone PWA)로 설치할 수 있게 fetch 핸들러를 등록한다.
+ *  - 같은 출처(GitHub Pages)의 주크박스 파일만 다룬다. YouTube IFrame API·oEmbed·noembed·
+ *    QR 생성 API 등 외부 요청은 절대 가로채지 않고 그대로 통과시킨다.
+ *  - network-first: 항상 네트워크에서 최신 파일을 받아(HTTP 캐시는 no-cache로 재검증)
+ *    player.html이 낡은 버전에 묶이지 않게 한다. 네트워크가 없을 때만 캐시로 대신 응답한다.
+ */
+const CACHE_NAME = 'nogari-jukebox-v1';
+const SCOPE_PATH = new URL('./', self.location.href).pathname; // 예: /nogari-jukebox/
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './player.html',
+  './guest.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
+];
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(function (cache) {
+      // 일부 파일이 실패해도 설치는 계속 진행 (개별 실패는 무시)
+      return Promise.all(CORE_ASSETS.map(function (url) {
+        return cache.add(url).catch(function () {});
+      }));
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (key) {
+        return key.indexOf('nogari-jukebox-') === 0 && key !== CACHE_NAME;
+      }).map(function (key) {
+        return caches.delete(key);
+      }));
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
+});
+
+self.addEventListener('fetch', function (event) {
+  const req = event.request;
+
+  // GET이 아니면 손대지 않는다.
+  if (req.method !== 'GET') return;
+
+  let url;
+  try { url = new URL(req.url); } catch (e) { return; }
+
+  // 외부 출처(YouTube API·oEmbed·QR API 등)는 절대 가로채지 않고 그대로 통과.
+  if (url.origin !== self.location.origin) return;
+
+  // 주크박스 폴더(scope) 밖의 같은 출처 요청도 그대로 통과.
+  if (url.pathname.indexOf(SCOPE_PATH) !== 0) return;
+
+  // Service Worker 파일 자체는 캐시하지 않고 통과.
+  if (url.pathname === SCOPE_PATH + 'sw.js') return;
+
+  event.respondWith(
+    fetch(req, { cache: 'no-cache' }).then(function (res) {
+      // 정상 응답이면 캐시에 최신본을 덮어 저장 (응답은 그대로 사용자에게 전달)
+      if (res && res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then(function (cache) {
+          cache.put(req, copy).catch(function () {});
+        }).catch(function () {});
+      }
+      return res;
+    }).catch(function () {
+      // 오프라인 등 네트워크 실패 시에만 캐시로 대체
+      return caches.match(req).then(function (hit) {
+        if (hit) return hit;
+        if (req.mode === 'navigate') return caches.match('./player.html');
+        return new Response('오프라인 상태예요. 인터넷 연결을 확인해 주세요.', {
+          status: 503,
+          statusText: 'Offline',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      });
+    })
+  );
+});

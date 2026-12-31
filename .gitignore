@@ -1,5 +1,7 @@
 # 화면 미리보기 캡처 (배포 불필요)
 preview/
 *.png
+!icon-192.png
+!icon-512.png
 .DS_Store
 Thumbs.db

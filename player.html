@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#100e0b">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>서부시장 노가리집 · 주크박스 (매장 플레이어)</title>
 <style>
   :root {
@@ -1483,7 +1486,17 @@
   }
 
   /* =====================================================================
-   * 12. 시작
+   * 12. PWA — Service Worker 등록 (지원 브라우저에서만, 실패해도 재생과 무관)
+   * ===================================================================== */
+  function registerServiceWorker() {
+    try {
+      if (!('serviceWorker' in navigator) || !navigator.serviceWorker.register) return;
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+    } catch (e) {}
+  }
+
+  /* =====================================================================
+   * 13. 시작
    * ===================================================================== */
   function init() {
     // 플레이어 탭은 소리를 내는 유일한 창구 — 열릴 때 이전 세션의 '재생 중' 표시를 지운다.
@@ -1503,6 +1516,8 @@
         log('YouTube IFrame API 응답 없음');
       }
     }, 9000);
+
+    registerServiceWorker();
   }
 
   init();
