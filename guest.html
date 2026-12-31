@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100e0b">
+<meta name="format-detection" content="telephone=no">
+<title>서부시장 노가리집 · 신청곡</title>
+<style>
+  :root {
+    --bg: #100e0b;
+    --bg-2: #17140f;
+    --card: #1c1813;
+    --line: #2e2820;
+    --line-2: #3d3529;
+    --text: #f3ece0;
+    --muted: #b3a692;
+    --faint: #857966;
+    --amber: #f2b24a;
+    --amber-soft: rgba(242, 178, 74, .13);
+    --amber-line: rgba(242, 178, 74, .42);
+    --danger: #e0715a;
+    --ok: #8cc29a;
+    --radius: 16px;
+    --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Pretendard", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(1000px 420px at 50% -170px, rgba(242, 178, 74, .11), transparent 72%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  [hidden] { display: none !important; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 18px 16px calc(36px + env(safe-area-inset-bottom)); }
+
+  /* 헤더 */
+  .top { padding: 10px 4px 18px; }
+  .brand {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 19px; font-weight: 800; letter-spacing: -0.01em;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; flex: none;
+    background: var(--amber); box-shadow: 0 0 12px rgba(242, 178, 74, .75);
+  }
+  .brand .sep { color: var(--faint); font-weight: 600; }
+  .sub { margin: 9px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* 카드 */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--amber);
+  }
+  .count { font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--muted); margin-left: auto; }
+
+  /* 지금 나오는 노래 */
+  .now { border-color: var(--amber-line); background: linear-gradient(180deg, rgba(242, 178, 74, .08), rgba(242, 178, 74, 0) 65%), var(--card); }
+  .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+  .eq i { width: 3px; border-radius: 1px; background: var(--amber); display: block; }
+  .eq i:nth-child(1) { height: 5px; }
+  .eq i:nth-child(2) { height: 11px; }
+  .eq i:nth-child(3) { height: 7px; }
+  .now-title { margin-top: 10px; font-size: 20px; font-weight: 800; line-height: 1.35; letter-spacing: -0.01em; }
+  .now-meta { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+  /* 입력 폼 */
+  label.f { display: block; margin: 15px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  label.f:first-of-type { margin-top: 2px; }
+  .opt { font-weight: 500; color: var(--faint); }
+  input[type="url"], input[type="text"] {
+    width: 100%; min-height: 50px; padding: 12px 14px;
+    font-size: 16px; font-family: inherit; color: var(--text);
+    background: var(--bg-2); border: 1px solid var(--line-2); border-radius: 12px;
+    outline: none; appearance: none; -webkit-appearance: none;
+  }
+  input::placeholder { color: var(--faint); }
+  input:focus { border-color: var(--amber-line); box-shadow: 0 0 0 3px var(--amber-soft); }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; min-width: 0; }
+  .hint { min-height: 19px; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+  .hint.ok { color: var(--amber); }
+
+  button {
+    font-family: inherit; cursor: pointer; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .ghost {
+    flex: none; min-height: 50px; padding: 0 14px; border-radius: 12px;
+    background: var(--bg-2); border: 1px solid var(--line-2); color: var(--text);
+    font-size: 14px; font-weight: 700; white-space: nowrap;
+  }
+  .ghost:active { background: var(--line); }
+  .primary {
+    width: 100%; min-height: 58px; margin-top: 20px; border: none; border-radius: 14px;
+    background: linear-gradient(180deg, #ffc867, #f2a93b);
+    color: #201506; font-size: 18px; font-weight: 900; letter-spacing: -0.01em;
+    box-shadow: 0 8px 22px rgba(242, 170, 60, .18), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  .primary:active { transform: translateY(1px); filter: brightness(.96); }
+  .primary:disabled { opacity: .55; cursor: default; transform: none; }
+  .msg { min-height: 20px; margin-top: 10px; font-size: 14px; font-weight: 700; }
+  .msg.error { color: #f0a08d; }
+  .msg.ok { color: var(--ok); }
+
+  /* 대기열 */
+  .queue { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .q-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px;
+  }
+  .q-item.first { border-color: var(--amber-line); }
+  .q-num {
+    flex: none; width: 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 13px; font-weight: 800; color: var(--amber); background: var(--amber-soft);
+  }
+  .q-item.first .q-num { background: var(--amber); color: #20170a; }
+  .q-body { flex: 1; min-width: 0; }
+  .q-title { font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+  .q-meta { margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+  .tag-next {
+    display: inline-block; margin-left: 7px; padding: 1px 8px; border-radius: 99px;
+    font-size: 11px; font-weight: 800; color: #20170a; background: var(--amber); vertical-align: 1px;
+    white-space: nowrap;
+  }
+  .empty {
+    margin-top: 12px; padding: 18px 14px; text-align: center;
+    color: var(--faint); font-size: 14px;
+    border: 1px dashed var(--line-2); border-radius: 12px;
+  }
+
+  .foot { margin: 6px 6px 0; text-align: center; font-size: 12.5px; line-height: 1.65; color: var(--faint); }
+
+  /* 토스트 */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+    max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 99px;
+    background: var(--amber); color: #20170a; font-size: 14px; font-weight: 800;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .55); z-index: 10; text-align: center;
+    transition: opacity .22s ease, transform .22s ease;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="brand"><span class="dot" aria-hidden="true"></span>서부시장 노가리집 <span class="sep">·</span> 신청곡</div>
+    <p class="sub">듣고 싶은 노래를 넣어 주세요. 신청한 순서대로 이어서 나와요.</p>
+  </header>
+
+  <section class="card now" aria-live="polite">
+    <div class="label">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>지금 나오는 노래
+    </div>
+    <div class="now-title" id="nowTitle">아직 음악이 시작되지 않았어요</div>
+    <div class="now-meta" id="nowMeta">가게에서 음악을 켜면 여기에 표시돼요.</div>
+  </section>
+
+  <section class="card" aria-labelledby="formTitle">
+    <h2 id="formTitle" class="sr-only">신청곡 넣기</h2>
+    <label class="f" for="url">유튜브 링크</label>
+    <div class="row">
+      <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="youtu.be/… 또는 유튜브 주소">
+      <button type="button" id="pasteBtn" class="ghost">붙여넣기</button>
+    </div>
+    <div id="titleHint" class="hint" aria-live="polite"></div>
+
+    <label class="f" for="memo">노래 제목 <span class="opt">(선택 · 링크를 넣으면 자동으로 채워요)</span></label>
+    <input id="memo" type="text" maxlength="80" autocomplete="off" placeholder="예: 임영웅 사랑은 늘 도망가">
+
+    <label class="f" for="who">테이블 / 닉네임 <span class="opt">(선택)</span></label>
+    <input id="who" type="text" maxlength="20" autocomplete="off" placeholder="예: 3번 테이블, 홍길동">
+
+    <button type="button" id="submitBtn" class="primary">신청곡 넣기</button>
+    <div id="formMsg" class="msg" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="queueTitle">
+    <div class="label"><span id="queueTitle">다음 순서</span><span class="count" id="queueCount"></span></div>
+    <ol class="queue" id="queueList"></ol>
+    <div class="empty" id="queueEmpty">아직 신청된 곡이 없어요. 첫 곡을 신청해 보세요!</div>
+  </section>
+
+  <p class="foot">신청곡은 대기열에 추가만 돼요.<br>재생 중인 곡을 끄거나 건너뛸 수는 없어요.</p>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+   * 0. 설정
+   * ===================================================================== */
+  const STORAGE_KEY = 'nogari_jukebox_state_v1';
+  const CHANNEL_NAME = 'nogari-jukebox';
+  const TAB_ID = 'g_' + Math.random().toString(36).slice(2, 9);
+  const VID_RE = /^[A-Za-z0-9_-]{11}$/;
+  const MAX_QUEUE = 30;
+
+  // 매장 기본 플레이리스트 초기 샘플 (player.html과 같은 목록이어야 함 — 첫 실행 때만 쓰임)
+  const DEFAULT_PLAYLIST = [
+    { videoId: 'MRrXRlVd0P0', title: '나훈아 – 테스형!' },
+    { videoId: 'P3Gde3RwTzA', title: '장윤정 – 어머나' },
+    { videoId: 'LKQ-18LoFQk', title: '임영웅 – 사랑은 늘 도망가' },
+    { videoId: '9bZkp7q19f0', title: 'PSY – 강남스타일' },
+    { videoId: 'tXV7dfvSefo', title: '버스커버스커 – 벚꽃 엔딩' },
+    { videoId: 'mezYFe9DLRk', title: '이문세 – 광화문 연가' },
+    { videoId: 'jeqdYqsrsA0', title: 'IU – 좋은 날' },
+    { videoId: 'fJ9rUzIMcZQ', title: 'Queen – Bohemian Rhapsody' }
+  ];
+
+  /* =====================================================================
+   * 1. 상태 모양 / 정리
+   * ===================================================================== */
+  function defaultState() {
+    return {
+      v: 1,
+      rev: 0,
+      updatedAt: 0,
+      queue: [],
+      nowPlaying: null,
+      defaultPlaylist: DEFAULT_PLAYLIST.map(function (x) {
+        return { id: 'd_' + x.videoId, videoId: x.videoId, title: x.title, by: '', at: 0 };
+      }),
+      settings: { shuffleDefault: false, qrUrl: '' }
+    };
+  }
+
+  function cleanItem(x) {
+    if (!x || typeof x !== 'object' || typeof x.videoId !== 'string' || !VID_RE.test(x.videoId)) return null;
+    return {
+      id: (typeof x.id === 'string' && x.id) ? x.id.slice(0, 40) : ('i_' + x.videoId),
+      videoId: x.videoId,
+      title: typeof x.title === 'string' ? x.title.slice(0, 120) : '',
+      by: typeof x.by === 'string' ? x.by.slice(0, 30) : '',
+      at: Number(x.at) || 0
+    };
+  }
+
+  function cleanNow(x) {
+    const it = cleanItem(x);
+    if (!it) return null;
+    it.source = (x.source === 'queue' || x.source === 'default') ? x.source : 'default';
+    it.startedAt = Number(x.startedAt) || 0;
+    return it;
+  }
+
+  function normalize(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const base = defaultState();
+    return {
+      v: 1,
+      rev: Number(raw.rev) || 0,
+      updatedAt: Number(raw.updatedAt) || 0,
+      queue: (Array.isArray(raw.queue) ? raw.queue : []).map(cleanItem).filter(Boolean).slice(0, 100),
+      nowPlaying: cleanNow(raw.nowPlaying),
+      defaultPlaylist: Array.isArray(raw.defaultPlaylist)
+        ? raw.defaultPlaylist.map(cleanItem).filter(Boolean)
+        : base.defaultPlaylist,
+      settings: {
+        shuffleDefault: !!(raw.settings && raw.settings.shuffleDefault),
+        qrUrl: (raw.settings && typeof raw.settings.qrUrl === 'string') ? raw.settings.qrUrl.slice(0, 500) : ''
+      }
+    };
+  }
+
+  /* =====================================================================
+   * 2. 저장소 어댑터 (지금은 같은 브라우저의 localStorage + BroadcastChannel)
+   *    API: Store.get() / Store.update(fn) → Promise<state|null> / Store.subscribe(fn)
+   * ===================================================================== */
+  const Store = (function () {
+    // TODO: Firebase 연결 시 이 부분 교체
+    //  - 아래 "로컬 모드" 블록을 지우고 README의 "Firebase Realtime Database로 바꾸기" 코드로 바꾸면
+    //    get / update / subscribe 세 가지만 그대로 유지되어 화면 코드는 손댈 필요가 없다.
+    let channel = null;
+    const listeners = [];
+    let cache = null;
+
+    try { channel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel(CHANNEL_NAME) : null; }
+    catch (e) { channel = null; }
+
+    let hasLS = false;
+    try {
+      const k = '__nogari_ls_test__';
+      window.localStorage.setItem(k, '1');
+      window.localStorage.removeItem(k);
+      hasLS = true;
+    } catch (e) { hasLS = false; }
+
+    function read() {
+      if (!hasLS) return null;
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return normalize(JSON.parse(raw));
+      } catch (e) { return null; }
+    }
+
+    function write(s) {
+      if (!hasLS) return;
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+    }
+
+    function isNewer(a, b) {
+      if (!a) return false;
+      if (!b) return true;
+      if (a.rev !== b.rev) return a.rev > b.rev;
+      return (a.updatedAt || 0) > (b.updatedAt || 0);
+    }
+
+    cache = read() || defaultState();
+
+    function emit(src) {
+      listeners.forEach(function (fn) {
+        try { fn(cache, src); } catch (e) { console.error(e); }
+      });
+    }
+
+    function accept(s) {
+      if (!s || !isNewer(s, cache)) return false;
+      cache = s;
+      return true;
+    }
+
+    function get() { return cache; }
+
+    function update(mutator) {
+      // 항상 저장소의 최신 값을 다시 읽어서 적용 (다른 탭이 먼저 쓴 내용을 덮어쓰지 않도록)
+      const latest = read();
+      const base = (latest && isNewer(latest, cache)) ? latest : cache;
+      let draft;
+      try {
+        draft = JSON.parse(JSON.stringify(base));
+        if (mutator(draft) === false) {
+          cache = base;
+          emit('self');
+          return Promise.resolve(null);
+        }
+      } catch (err) {
+        console.error(err);
+        return Promise.resolve(null);
+      }
+      draft.rev = (Number(base.rev) || 0) + 1;
+      draft.updatedAt = Date.now();
+      write(draft);
+      cache = draft;
+      try { if (channel) channel.postMessage({ type: 'state', from: TAB_ID, state: draft }); } catch (e) {}
+      emit('self');
+      return Promise.resolve(draft);
+    }
+
+    function subscribe(fn) {
+      listeners.push(fn);
+      try { fn(cache, 'init'); } catch (e) { console.error(e); }
+    }
+
+    // --- 같은 브라우저의 다른 탭(player.html)에서 온 변경 받기 ---
+    if (channel) {
+      channel.onmessage = function (ev) {
+        const msg = ev.data;
+        if (!msg || msg.type !== 'state' || msg.from === TAB_ID) return;
+        if (accept(normalize(msg.state))) emit('broadcast');
+      };
+    }
+    window.addEventListener('storage', function (ev) {
+      if (ev.key !== STORAGE_KEY || !ev.newValue) return;
+      try { if (accept(normalize(JSON.parse(ev.newValue)))) emit('storage'); } catch (e) {}
+    });
+    // file:// 처럼 BroadcastChannel·storage 이벤트가 안 오는 환경을 위한 안전망
+    setInterval(function () {
+      if (accept(read())) emit('poll');
+    }, 1500);
+
+    return { get: get, update: update, subscribe: subscribe };
+  })();
+
+  // 콘솔에서 상태를 들여다볼 때 쓰는 디버그 핸들 (예: __nogariJukebox.get())
+  window.__nogariJukebox = Store;
+
+  /* =====================================================================
+   * 3. 유튜브 주소 파싱 / 제목 가져오기
+   * ===================================================================== */
+  function parseYouTubeId(raw) {
+    if (!raw) return null;
+    let s = String(raw).trim();
+    if (VID_RE.test(s)) return s;
+
+    // 주소 안에 들어 있는 11자리 ID 추출
+    const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/|v\/)|youtube-nocookie\.com\/embed\/)([A-Za-z0-9_-]{11})/i);
+    if (m) return m[1];
+    const m2 = s.match(/[?&]v=([A-Za-z0-9_-]{11})/);
+    if (m2) return m2[1];
+
+    // 스킴 없는 주소(ex. youtu.be/xxxx)도 시도
+    if (!/^[a-z]+:\/\//i.test(s) && /\./.test(s)) {
+      try {
+        const u = new URL('https://' + s.replace(/\s+/g, ''));
+        if (u.hostname.indexOf('youtu.be') >= 0) {
+          const id = u.pathname.split('/').filter(Boolean)[0] || '';
+          if (VID_RE.test(id)) return id;
+        }
+        if (u.hostname.indexOf('youtube.com') >= 0) {
+          const v = u.searchParams.get('v');
+          if (v && VID_RE.test(v)) return v;
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  // 유튜브 oEmbed(제목) → 안 되면 noembed → 안 되면 null (사용자가 직접 적도록 안내)
+  function fetchTitle(videoId) {
+    const watchUrl = 'https://www.youtube.com/watch?v=' + videoId;
+    const endpoints = [
+      'https://www.youtube.com/oembed?url=' + encodeURIComponent(watchUrl) + '&format=json',
+      'https://noembed.com/embed?url=' + encodeURIComponent(watchUrl)
+    ];
+    return endpoints.reduce(function (chain, url) {
+      return chain.then(function (found) {
+        if (found) return found;
+        const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 4500) : null;
+        return fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (data && typeof data.title === 'string' && data.title.trim()) {
+              return { title: data.title.trim(), author: (data.author_name || '').trim() };
+            }
+            return null;
+          })
+          .catch(function () { return null; })
+          .then(function (r) { if (timer) clearTimeout(timer); return r; });
+      });
+    }, Promise.resolve(null));
+  }
+
+  /* =====================================================================
+   * 4. 화면
+   * ===================================================================== */
+  const $ = function (id) { return document.getElementById(id); };
+  const urlInput = $('url');
+  const memoInput = $('memo');
+  const whoInput = $('who');
+  const submitBtn = $('submitBtn');
+  const formMsg = $('formMsg');
+  const titleHint = $('titleHint');
+
+  let toastTimer = null;
+  function toast(text) {
+    const t = $('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2300);
+  }
+
+  function setFormMsg(text, kind) {
+    formMsg.textContent = text || '';
+    formMsg.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  function render() {
+    const s = Store.get();
+
+    // 지금 나오는 노래
+    const np = s.nowPlaying;
+    if (np && np.videoId) {
+      $('nowTitle').textContent = np.title || '제목 미입력 (유튜브 영상)';
+      const bits = [];
+      if (np.source === 'queue') bits.push('손님이 신청한 곡');
+      else bits.push('매장 기본 플레이리스트');
+      if (np.by) bits.push(np.by);
+      $('nowMeta').textContent = bits.join(' · ');
+    } else {
+      $('nowTitle').textContent = '아직 음악이 시작되지 않았어요';
+      $('nowMeta').textContent = '가게에서 음악을 켜면 여기에 표시돼요.';
+    }
+
+    // 대기열
+    const queue = s.queue || [];
+    $('queueCount').textContent = queue.length ? queue.length + '곡' : '';
+    const list = $('queueList');
+    list.textContent = '';
+    $('queueEmpty').hidden = queue.length > 0;
+    queue.forEach(function (it, i) {
+      const li = document.createElement('li');
+      li.className = 'q-item' + (i === 0 ? ' first' : '');
+
+      const num = document.createElement('span');
+      num.className = 'q-num';
+      num.textContent = String(i + 1);
+
+      const body = document.createElement('div');
+      body.className = 'q-body';
+
+      const title = document.createElement('div');
+      title.className = 'q-title';
+      title.textContent = it.title || '제목 미입력 (유튜브 영상)';
+      if (i === 0) {
+        const tag = document.createElement('span');
+        tag.className = 'tag-next';
+        tag.textContent = '다음 곡';
+        title.appendChild(tag);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'q-meta';
+      const metaBits = [];
+      if (it.by) metaBits.push(it.by);
+      metaBits.push(i === 0 ? '곧 재생돼요' : (i + 1) + '번째');
+      meta.textContent = metaBits.join(' · ');
+
+      body.appendChild(title);
+      body.appendChild(meta);
+      li.appendChild(num);
+      li.appendChild(body);
+      list.appendChild(li);
+    });
+  }
+
+  /* =====================================================================
+   * 5. 제목 자동 확인
+   * ===================================================================== */
+  let lookup = { videoId: null, status: 'idle', title: '', author: '', seq: 0 };
+  let lookupTimer = null;
+
+  function onUrlChanged() {
+    clearTimeout(lookupTimer);
+    const id = parseYouTubeId(urlInput.value);
+    if (!id) {
+      lookup = { videoId: null, status: 'idle', title: '', author: '', seq: ++lookup.seq };
+      titleHint.textContent = urlInput.value.trim() ? '유튜브 주소를 찾지 못했어요. youtu.be/… 나 youtube.com/watch?v=… 형태인지 확인해 주세요.' : '';
+      titleHint.className = 'hint';
+      return;
+    }
+    if (lookup.videoId === id && (lookup.status === 'ok' || lookup.status === 'loading')) return;
+
+    const seq = ++lookup.seq;
+    lookup = { videoId: id, status: 'loading', title: '', author: '', seq: seq };
+    titleHint.textContent = '노래 제목을 확인하는 중…';
+    titleHint.className = 'hint';
+
+    lookupTimer = setTimeout(function () {
+      fetchTitle(id).then(function (info) {
+        if (seq !== lookup.seq) return;
+        if (!lookup.videoId) return;
+        if (info) {
+          lookup.status = 'ok';
+          lookup.title = info.title;
+          lookup.author = info.author || '';
+          titleHint.textContent = '♪ ' + info.title + (info.author ? ' — ' + info.author : '');
+          titleHint.className = 'hint ok';
+          // 사용자가 직접 고친 적 없으면 제목 칸을 자동으로 채워 준다
+          if (!memoInput.value.trim() || memoInput.dataset.auto === '1') {
+            memoInput.value = info.title.slice(0, 80);
+            memoInput.dataset.auto = '1';
+          }
+        } else {
+          lookup.status = 'fail';
+          titleHint.textContent = '제목을 자동으로 가져오지 못했어요. 제목 칸에 직접 적어 주셔도 돼요.';
+          titleHint.className = 'hint';
+        }
+      });
+    }, 450);
+  }
+
+  /* =====================================================================
+   * 6. 신청 동작
+   * ===================================================================== */
+  function makeId() {
+    return 'q_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function submitRequest() {
+    const raw = urlInput.value.trim();
+    if (!raw) {
+      setFormMsg('유튜브 링크를 넣어 주세요.', 'error');
+      urlInput.focus();
+      return;
+    }
+    const videoId = parseYouTubeId(raw);
+    if (!videoId) {
+      setFormMsg('유튜브 주소가 아니에요. youtu.be/… 또는 youtube.com/watch?v=… 주소를 붙여넣어 주세요.', 'error');
+      urlInput.focus();
+      return;
+    }
+
+    const s = Store.get();
+    if (s.queue.length >= MAX_QUEUE) {
+      setFormMsg('지금은 대기열이 꽉 찼어요. 곡이 조금 빠진 뒤에 다시 넣어 주세요.', 'error');
+      return;
+    }
+    const alreadyWaiting = s.queue.some(function (q) { return q.videoId === videoId; });
+
+    const memo = memoInput.value.trim();
+    const autoTitle = (lookup.videoId === videoId && lookup.title) ? lookup.title : '';
+    const title = (memo || autoTitle || '').slice(0, 120);
+    const by = whoInput.value.trim().slice(0, 30);
+
+    const item = { id: makeId(), videoId: videoId, title: title, by: by, at: Date.now() };
+
+    submitBtn.disabled = true;
+    Store.update(function (draft) {
+      if (draft.queue.length >= MAX_QUEUE) return false;
+      draft.queue.push(item);
+    }).then(function (next) {
+      submitBtn.disabled = false;
+      if (!next) {
+        setFormMsg('지금은 대기열이 꽉 찼어요. 곡이 조금 빠진 뒤에 다시 넣어 주세요.', 'error');
+        return;
+      }
+      const idx = next.queue.findIndex(function (q) { return q.id === item.id; });
+      const shown = title || '제목 미입력';
+      if (idx >= 0) {
+        const pos = idx + 1;
+        setFormMsg('신청 완료! "' + shown + '" — 대기 ' + pos + '번째예요.' + (alreadyWaiting ? ' (이미 있던 곡이라 한 번 더 넣었어요)' : ''), 'ok');
+        toast('신청 완료 · 대기 ' + pos + '번째');
+      } else {
+        setFormMsg('신청 완료! "' + shown + '" — 곧 재생돼요.', 'ok');
+        toast('신청 완료 · 곧 재생돼요');
+      }
+      // 입력칸 정리 (테이블/닉네임은 이어서 쓰도록 남겨 둠)
+      urlInput.value = '';
+      memoInput.value = '';
+      memoInput.dataset.auto = '0';
+      titleHint.textContent = '';
+      titleHint.className = 'hint';
+      lookup = { videoId: null, status: 'idle', title: '', author: '', seq: ++lookup.seq };
+      urlInput.focus();
+    });
+  }
+
+  /* =====================================================================
+   * 7. 이벤트 연결 & 시작
+   * ===================================================================== */
+  urlInput.addEventListener('input', onUrlChanged);
+  urlInput.addEventListener('paste', function () { setTimeout(onUrlChanged, 0); });
+  memoInput.addEventListener('input', function () { memoInput.dataset.auto = '0'; });
+  memoInput.dataset.auto = '0';
+
+  $('pasteBtn').addEventListener('click', function () {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      setFormMsg('붙여넣기를 쓸 수 없어요. 입력칸을 눌러 직접 붙여넣어 주세요.', 'error');
+      return;
+    }
+    navigator.clipboard.readText().then(function (text) {
+      if (text) {
+        urlInput.value = text.trim();
+        onUrlChanged();
+        urlInput.focus();
+      }
+    }).catch(function () {
+      setFormMsg('붙여넣기가 막혀 있어요. 입력칸을 눌러 직접 붙여넣어 주세요.', 'error');
+    });
+  });
+
+  submitBtn.addEventListener('click', submitRequest);
+  [urlInput, memoInput, whoInput].forEach(function (el) {
+    el.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        submitRequest();
+      }
+    });
+  });
+
+  Store.subscribe(render);
+  render();
+})();
+</script>
+</body>
+</html>
