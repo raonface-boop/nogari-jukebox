@@ -262,6 +262,16 @@
   .hint.error { color: var(--danger); font-weight: 700; }
   .mt8 { margin-top: 8px; }
 
+  /* ── 📸 영수증 사진 출력 관리 ──────────────────────────────────── */
+  .photo-admin-box { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .photo-limit-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .photo-limit-row label.f { margin: 0; }
+  .photo-limit-sel {
+    min-height: 42px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--blue);
+    background: var(--paper); color: var(--blue-deep); font-size: 14px; font-weight: 800; font-family: inherit;
+  }
+  .photo-wait { font-size: 12.5px; font-weight: 700; color: var(--blue-muted); }
+
   /* ── QR ────────────────────────────────────────────────────────── */
   .qr-box {
     width: 208px; height: 208px; margin: 14px auto 12px; border-radius: 16px;
@@ -454,6 +464,30 @@
         <button id="shuffleBtn" class="ctrl" type="button" aria-pressed="false">🔀 셔플 꺼짐</button>
         <button id="backBtn" class="ctrl" type="button">↩ 기본 플레이리스트 복귀</button>
         <button id="stopBtn" class="ctrl wide danger" type="button">■ 완전 정지</button>
+      </div>
+    </section>
+
+    <section class="card photo-admin-card" aria-label="영수증 사진 출력 관리">
+      <div class="panel-head">
+        <h2 class="panel-title"><span>📸 영수증 사진 출력</span><span class="count" id="photoToday">오늘 0 / 30장</span></h2>
+      </div>
+      <p class="panel-sub">손님 페이지 아래쪽 「영수증 사진 출력」으로 보낸 사진을 포스 PC의 포토 인쇄기(nogari-photo-printer)가 자동으로 인쇄해요. 인쇄가 끝난 사진은 DB에서 바로 지우고, 오늘 출력 수만 셉니다.</p>
+      <div class="photo-admin-box">
+        <button id="photoToggleBtn" class="radio-toggle on" type="button" aria-pressed="true">
+          <span class="rt-label">📸 사진 출력 ON/OFF</span>
+          <span class="rt-state" id="photoToggleState">켜짐</span>
+        </button>
+        <div class="photo-limit-row">
+          <label class="f" for="photoLimitSel">하루 총량 상한</label>
+          <select id="photoLimitSel" class="photo-limit-sel">
+            <option value="10">10장</option>
+            <option value="20">20장</option>
+            <option value="30">30장</option>
+            <option value="50">50장</option>
+            <option value="100">100장</option>
+          </select>
+          <span class="photo-wait" id="photoWait"></span>
+        </div>
       </div>
     </section>
 
@@ -737,6 +771,51 @@
   /* =====================================================================
    * 1. 상태 모양 / 정리 (guest.html과 동일)
    * ===================================================================== */
+  // 포토 영수증 설정/대기열 (guest.html 의 「영수증 사진 출력」과 같은 구조)
+  //   photoSettings: { enabled, dailyLimit, day:'YYYY-MM-DD', dayCount }
+  //   photoQueue:    [ { id, imageBase64, by, at, status:'pending'|'printed' } ]
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function defaultPhotoSettings() {
+    return { enabled: true, dailyLimit: 30, day: '', dayCount: 0 };
+  }
+  function cleanPhotoSettings(x) {
+    const s = (x && typeof x === 'object') ? x : {};
+    const day = typeof s.day === 'string' ? s.day.slice(0, 10) : '';
+    return {
+      enabled: s.enabled !== false,
+      dailyLimit: Math.max(1, Math.min(200, Math.round(Number(s.dailyLimit) || 30))),
+      day: day,
+      dayCount: (day === todayStr()) ? Math.max(0, Math.min(999, Math.round(Number(s.dayCount) || 0))) : 0
+    };
+  }
+  function cleanPhotoItem(x) {
+    if (!x || typeof x !== 'object') return null;
+    const b64 = (typeof x.imageBase64 === 'string') ? x.imageBase64 : '';
+    if (x.status !== 'printed' && (b64.length < 100 || b64.length > 400000)) return null;
+    return {
+      id: (typeof x.id === 'string' && x.id) ? x.id.slice(0, 40) : ('p_' + (Number(x.at) || 0).toString(36)),
+      imageBase64: b64.slice(0, 400000),
+      by: typeof x.by === 'string' ? x.by.slice(0, 30) : '',
+      at: Number(x.at) || 0,
+      status: (x.status === 'printed') ? 'printed' : 'pending'
+    };
+  }
+  function photoList(v) {
+    if (Array.isArray(v)) return v;
+    if (v && typeof v === 'object') return Object.keys(v).map(function (k) { return v[k]; });
+    return [];
+  }
+  function photoSig(s) {
+    const ps = (s && s.photoSettings) || {};
+    const q = (s && s.photoQueue) || [];
+    let sig = (ps.enabled ? 1 : 0) + '|' + (ps.dailyLimit || 0) + '|' + (ps.day || '') + '|' + (ps.dayCount || 0) + '|';
+    for (let i = 0; i < q.length; i++) sig += q[i].id + ':' + q[i].status + ':' + (q[i].imageBase64 ? q[i].imageBase64.length : 0) + ';';
+    return sig;
+  }
+
   function defaultState() {
     return {
       v: 1,
@@ -747,7 +826,9 @@
       queue: [],
       nowPlaying: null,
       defaultPlaylist: presetItems(PRESETS[0]),
-      settings: { shuffleDefault: true, qrUrl: '', radioAfterRequest: true }
+      settings: { shuffleDefault: true, qrUrl: '', radioAfterRequest: true },
+      photoSettings: defaultPhotoSettings(),
+      photoQueue: []
     };
   }
 
@@ -789,7 +870,9 @@
         qrUrl: (raw.settings && typeof raw.settings.qrUrl === 'string') ? raw.settings.qrUrl.slice(0, 500) : '',
         // 📻 신청곡 후 비슷한 곡 이어 틀기 — 값이 없으면(옛 저장 상태) 기본 켜짐
         radioAfterRequest: !(raw.settings && raw.settings.radioAfterRequest === false)
-      }
+      },
+      photoSettings: cleanPhotoSettings(raw.photoSettings),
+      photoQueue: photoList(raw.photoQueue).map(cleanPhotoItem).filter(Boolean).slice(0, 12)
     };
   }
 
@@ -900,9 +983,14 @@
     }
 
     function accept(s) {
-      if (!s || !isNewer(s, cache)) return false;
-      cache = s;
-      return true;
+      if (!s) return false;
+      if (isNewer(s, cache)) { cache = s; return true; }
+      // 같은 rev에서 사진 대기열/설정만 바뀐 경우(포스 프린터가 인쇄 후 상태 변경·삭제) 원격 내용을 반영
+      if (s.rev === cache.rev && (s.updatedAt || 0) === (cache.updatedAt || 0) && photoSig(s) !== photoSig(cache)) {
+        cache = Object.assign({}, cache, { photoSettings: s.photoSettings, photoQueue: s.photoQueue });
+        return true;
+      }
+      return false;
     }
 
     function broadcast() {
@@ -2568,6 +2656,9 @@
     // 📻 라디오(신청곡 후 비슷한 곡 이어 틀기) 상태
     renderRadioUi(s);
 
+    // 📸 영수증 사진 출력 상태
+    renderPhotoAdminUi(s);
+
     // QR 주소 칸
     const qrInput = $('qrUrlInput');
     if (document.activeElement !== qrInput) qrInput.value = s.settings.qrUrl || '';
@@ -2625,6 +2716,30 @@
       const rnText = $('radioNowText');
       if (rnText) rnText.textContent = show ? radioNowText() : '';
     }
+  }
+
+  // 📸 영수증 사진 출력 — ON/OFF 스위치 · 오늘 출력 수 · 하루 상한 · 대기 중인 사진 수
+  function renderPhotoAdminUi(s) {
+    const ps = (s && s.photoSettings) || defaultPhotoSettings();
+    const on = ps.enabled !== false;
+    const tb = $('photoToggleBtn');
+    if (tb) {
+      tb.classList.toggle('on', on);
+      tb.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const ts = $('photoToggleState');
+      if (ts) ts.textContent = on ? '켜짐' : '꺼짐';
+    }
+    const cnt = (s && s.photoQueue ? s.photoQueue : []).filter(function (p) { return p && p.status === 'pending'; }).length;
+    const today = $('photoToday');
+    if (today) today.textContent = '오늘 ' + (Number(ps.dayCount) || 0) + ' / ' + (Number(ps.dailyLimit) || 30) + '장';
+    const sel = $('photoLimitSel');
+    if (sel && document.activeElement !== sel) {
+      const v = String(Number(ps.dailyLimit) || 30);
+      const has = Array.prototype.some.call(sel.options, function (o) { return o.value === v; });
+      if (has) sel.value = v;
+    }
+    const wait = $('photoWait');
+    if (wait) wait.textContent = cnt > 0 ? ('인쇄 대기 ' + cnt + '장') : '';
   }
 
   function makeItemRow(opts) {
@@ -2973,6 +3088,31 @@
     }
     $('radioBackBtn').addEventListener('click', onRadioBackClick);
     $('radioNowBackBtn').addEventListener('click', onRadioBackClick);
+
+    // 📸 영수증 사진 출력 ON/OFF 스위치
+    $('photoToggleBtn').addEventListener('click', function () {
+      const cur = (Store.get().photoSettings || defaultPhotoSettings()).enabled !== false;
+      Store.update(function (d) {
+        d.photoSettings = d.photoSettings || defaultPhotoSettings();
+        d.photoSettings.enabled = !cur;
+      }).then(function () {
+        log('📸 영수증 사진 출력 ' + (!cur ? '켜짐' : '꺼짐'));
+        setNotice(!cur ? '📸 영수증 사진 출력을 켰어요. 손님이 사진을 넣으면 포스 PC 프린터로 자동 인쇄돼요.' : '📸 영수증 사진 출력을 껐어요. 손님 페이지에서 사진 출력이 쉬세요.', '');
+        render();
+      });
+    });
+
+    // 📸 하루 총량 상한 변경 (10/20/30/50/100장)
+    $('photoLimitSel').addEventListener('change', function () {
+      const v = Math.max(1, Math.min(200, Math.round(Number(this.value) || 30)));
+      Store.update(function (d) {
+        d.photoSettings = d.photoSettings || defaultPhotoSettings();
+        d.photoSettings.dailyLimit = v;
+      }).then(function () {
+        log('📸 사진 하루 상한 ' + v + '장');
+        render();
+      });
+    });
 
     // 대기열 조작 (↑ ↓ ✕)
     $('queueList').addEventListener('click', function (ev) {

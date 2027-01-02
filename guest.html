@@ -96,9 +96,7 @@
   .field-label .opt { font-size: 12px; font-weight: 500; color: var(--blue-faint); }
   .count { font-size: 12px; font-weight: 800; color: var(--blue); margin-left: auto; }
 
-  /* ── 지금 나오는 노래 ─────────────────────────────────────────── */
-  .now { padding-right: 104px; }
-  .now-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  /* ── 지금 나오는 노래 — 레트로 카세트 플레이어 (NOGARI WALKY) ──── */
   .eyebrow {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 3px 10px 3px 9px; border-radius: 8px;
@@ -113,23 +111,129 @@
   .eq i:nth-child(4) { height: 10px; }
   .now-state {
     display: inline-flex; align-items: center; gap: 6px;
-    font-size: 11.5px; font-weight: 800; letter-spacing: .04em; color: var(--blue); white-space: nowrap;
+    font-size: 11.5px; font-weight: 800; letter-spacing: .04em; color: var(--blue-deep); white-space: nowrap;
   }
-  .pip { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex: none; background: var(--yellow); box-shadow: 0 0 0 1px var(--blue); }
-  .now:not(.playing) .now-state { color: var(--blue-muted); }
-  .now:not(.playing) .pip { background: var(--blue-line); box-shadow: 0 0 0 1px var(--blue-muted); }
-  .now-title {
-    margin-top: 13px; font-size: 24px; font-weight: 800; line-height: 1.3;
-    letter-spacing: -.02em; color: var(--blue-deep); overflow-wrap: anywhere;
+  .pip { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex: none; background: var(--blue); box-shadow: 0 0 0 1px var(--blue-deep); }
+  .walky:not(.playing) .now-state { color: #3b4f8c; }
+  .walky:not(.playing) .pip { background: #ffe98a; box-shadow: 0 0 0 1px #3b4f8c; }
+
+  .walky {
+    position: relative; margin-top: 16px; padding: 12px 12px 13px;
+    border: 2px solid var(--blue-deep); border-radius: 20px;
+    background: linear-gradient(180deg, #ffe473 0%, var(--yellow) 42%, #f3bd05 100%);
+    box-shadow: var(--shadow);
   }
-  .now-meta { margin-top: 6px; font-size: 12.5px; color: var(--blue-muted); }
-  .disc {
-    position: absolute; right: 16px; top: 50%; width: 72px; height: 72px; margin-top: -36px; border-radius: 50%;
-    background: repeating-radial-gradient(circle at 50% 50%, #eef2fd 0 2px, #dbe4fb 2px 4px);
-    border: 2px solid var(--blue); box-shadow: 2px 2px 0 var(--blue);
+  .walky::after {
+    content: ''; position: absolute; inset: 5px; border-radius: 15px;
+    border: 1.5px solid rgba(16, 36, 107, .18); pointer-events: none;
   }
-  .disc::before { content: ''; position: absolute; inset: 21px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--blue); }
-  .disc::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--blue); }
+  .walky-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .walky-body { position: relative; z-index: 1; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 9px; margin-top: 10px; align-items: stretch; }
+
+  .walky-ctrl { min-width: 0; display: flex; flex-direction: column; }
+  .wk-brand { line-height: 1; }
+  .wk-brand-ko { display: block; font-size: 10px; font-weight: 800; letter-spacing: .01em; color: var(--blue-deep); white-space: nowrap; }
+  .wk-brand-en {
+    display: block; margin-top: 4px; font-size: 15.5px; font-weight: 900; font-style: italic;
+    letter-spacing: -.03em; color: var(--blue); white-space: nowrap; text-shadow: 1px 1px 0 rgba(255, 255, 255, .55);
+    font-family: "Arial Black", "Segoe UI", var(--font);
+  }
+  .wk-brand-en b { color: var(--blue-deep); }
+  .wk-power {
+    display: flex; align-items: center; gap: 4px; margin-top: 7px;
+    font-size: 8px; font-weight: 800; letter-spacing: .09em; color: var(--blue-deep);
+  }
+  .wk-led { width: 6px; height: 6px; border-radius: 50%; background: #ffe98a; border: 1.5px solid var(--blue-deep); flex: none; }
+  .walky.playing .wk-led { background: var(--danger); box-shadow: 0 0 5px rgba(198, 40, 40, .75); }
+  .wk-switch {
+    margin-left: auto; width: 22px; height: 10px; border-radius: 3px; border: 1.5px solid var(--blue-deep);
+    background: repeating-linear-gradient(90deg, var(--blue-deep) 0 2px, #ffe98a 2px 4.5px);
+  }
+  .wk-btns { display: flex; gap: 3px; margin-top: 8px; }
+  .wk-btn {
+    flex: 1 1 0; height: 26px; border-radius: 6px; display: grid; place-items: center;
+    font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -.05em;
+    border: 1.5px solid var(--blue-deep); background: var(--blue); color: var(--cream);
+    box-shadow: 0 2px 0 var(--blue-deep);
+  }
+  .wk-btn.wk-play, .wk-btn.wk-stop, .wk-btn.wk-pause { background: var(--cream); color: var(--blue-deep); }
+  .walky.playing .wk-btn.wk-play { transform: translateY(2px); box-shadow: none; background: var(--blue-deep); color: var(--yellow); }
+  .walky:not(.playing) .wk-btn.wk-stop { transform: translateY(2px); box-shadow: none; background: var(--blue-deep); color: var(--yellow); }
+  .wk-grille {
+    margin-top: 9px; height: 20px; border-radius: 7px;
+    background-image: radial-gradient(var(--blue-deep) 1.1px, transparent 1.35px);
+    background-size: 5px 5px; opacity: .62;
+  }
+  .wk-stripes {
+    margin-top: 7px; height: 10px; border-radius: 3px; overflow: hidden;
+    background: repeating-linear-gradient(-58deg, var(--blue) 0 7px, #f2bc04 7px 13px, var(--blue-deep) 13px 20px, #f2bc04 20px 27px, var(--cream) 27px 32px, #f2bc04 32px 40px);
+  }
+
+  .wk-deck {
+    min-width: 0; padding: 7px; border-radius: 14px; border: 2px solid var(--blue-deep);
+    background: linear-gradient(160deg, #2a4fe0 0%, var(--blue) 45%, var(--blue-deep) 100%);
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .16);
+    display: flex;
+  }
+  .wk-window {
+    flex: 1; min-width: 0; padding: 6px; border-radius: 10px;
+    background: linear-gradient(180deg, rgba(5, 12, 40, .66), rgba(9, 19, 58, .52));
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .14);
+    display: flex;
+  }
+  .wk-cassette {
+    flex: 1; min-width: 0; padding: 7px 8px 6px; border-radius: 8px;
+    background: linear-gradient(180deg, #fffdf6 0%, var(--cream) 55%, var(--cream-2) 100%);
+    border: 1.5px solid #bfb183; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7);
+    display: flex; flex-direction: column;
+  }
+  .wk-label { position: relative; padding-bottom: 5px; border-bottom: 1.5px dashed rgba(16, 36, 107, .28); min-height: 46px; }
+  .wk-artist {
+    font-size: 10.5px; font-weight: 800; color: var(--blue); letter-spacing: -.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px;
+  }
+  .wk-artist:empty { display: none; }
+  .wk-label-title {
+    margin-top: 1px; font-size: 14.5px; font-weight: 800; line-height: 1.24; letter-spacing: -.015em;
+    color: var(--blue-deep); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; overflow-wrap: anywhere;
+  }
+  .wk-label-meta {
+    margin-top: 3px; padding-right: 13px; font-size: 9.5px; font-weight: 700; color: var(--blue-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .wk-side {
+    position: absolute; right: 0; bottom: 5px; font-size: 10px; font-weight: 800;
+    color: var(--blue-deep); opacity: .75;
+  }
+  .wk-reels { display: flex; align-items: center; gap: 6px; margin-top: 7px; padding: 0 1px; }
+  .reel {
+    position: relative; flex: none; width: 32px; height: 32px; border-radius: 50%;
+    border: 1.5px solid var(--blue-deep);
+    background: radial-gradient(circle, var(--blue-deep) 0 3.5px, #fffdf6 3.5px 6.5px, var(--blue) 6.5px 10px, #fffdf6 10px 12.5px, var(--cream-2) 12.5px 100%);
+    will-change: transform;
+  }
+  .reel i {
+    position: absolute; inset: 8px; border-radius: 50%; border: 1.5px solid var(--blue-deep);
+    background: repeating-conic-gradient(var(--blue-deep) 0 22deg, var(--cream) 22deg 60deg);
+  }
+  .wk-tape {
+    flex: 1; height: 16px; border-radius: 4px; border: 1.5px solid var(--blue-deep);
+    background: linear-gradient(180deg, #2b3f94 0%, #0b1745 100%);
+  }
+  @keyframes wk-spin { to { transform: rotate(360deg); } }
+  .walky.playing .reel { animation: wk-spin 2.8s linear infinite; }
+  .walky.playing .wk-cassette { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 0 0 2px rgba(250, 204, 21, .55); }
+
+  /* ── 유튜브 링크 → 노래 제목 칸 (링크가 들어오면 나타남) ──────── */
+  .memo-wrap {
+    display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; margin-top: 0;
+    transition: grid-template-rows .3s ease, opacity .3s ease, margin-top .3s ease;
+  }
+  .memo-wrap > .memo-inner { overflow: hidden; min-height: 0; }
+  .memo-wrap.show { grid-template-rows: 1fr; opacity: 1; visibility: visible; margin-top: 14px; }
+  .memo-wrap .field-label { margin-top: 0; }
+  .memo-wrap input { margin-top: 10px; }
 
   /* ── 검색 입력 ─────────────────────────────────────────────────── */
   .search-row { display: flex; gap: 8px; margin-top: 10px; }
@@ -284,6 +388,40 @@
   .notice p { margin: 7px 0 0; font-size: 13.3px; line-height: 1.62; color: #1c2f6b; }
   .notice p strong { font-weight: 800; color: var(--blue-deep); }
 
+  /* ── 영수증 사진 출력 ─────────────────────────────────────────── */
+  .photo-card { margin-top: 16px; }
+  .photo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .photo-head .field-label { margin-top: 0; display: inline-flex; align-items: center; gap: 6px; }
+  .photo-quota {
+    flex: none; padding: 3px 10px; border-radius: 99px; background: var(--yellow); border: 1.5px solid var(--blue);
+    font-size: 11.5px; font-weight: 800; color: var(--blue-deep); white-space: nowrap;
+  }
+  .photo-desc { margin: 8px 0 0; font-size: 13px; line-height: 1.55; color: var(--blue-ink); }
+  .photo-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .photo-btn {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    min-height: 50px; padding: 0 6px; border-radius: 12px; border: 2px solid var(--blue);
+    background: var(--paper); color: var(--blue-deep); font-size: 14px; font-weight: 800; line-height: 1.2;
+    box-shadow: 2px 2px 0 var(--blue); cursor: pointer; touch-action: manipulation; text-align: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .photo-btn.camera { background: var(--yellow-tint); }
+  .photo-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--blue); background: var(--blue-soft); }
+  .photo-preview-wrap { margin-top: 14px; display: flex; justify-content: center; }
+  .receipt-paper {
+    width: 246px; padding: 14px 16px 15px; background: #fff;
+    border: 1.5px solid var(--blue); border-radius: 8px; box-shadow: 3px 3px 0 var(--blue); text-align: center;
+  }
+  .rp-shop { font-size: 25px; font-weight: 900; letter-spacing: .02em; color: #000; line-height: 1.15; }
+  .rp-photo {
+    display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; margin: 9px 0 10px;
+    image-rendering: pixelated; border: 1px solid rgba(0, 0, 0, .1); background: #fff;
+  }
+  .rp-foot { font-size: 15px; font-weight: 800; letter-spacing: .01em; color: #000; }
+  .photo-card .primary { margin-top: 14px; }
+  .photo-note { margin: 12px 0 0; font-size: 11.8px; line-height: 1.55; color: var(--blue-muted); }
+  .photo-note b { color: var(--blue-ink); font-weight: 800; }
+
   /* ── 푸터 ──────────────────────────────────────────────────────── */
   .foot {
     margin-top: 26px; padding-top: 20px; border-top: 1.5px solid rgba(29, 78, 216, .45);
@@ -306,6 +444,8 @@
 
   @media (prefers-reduced-motion: reduce) {
     .toast { transition: none; }
+    .memo-wrap { transition: none; }
+    .walky.playing .reel { animation: none; }
   }
 </style>
 </head>
@@ -315,18 +455,50 @@
   <header class="hero">
     <div class="sign"><img src="assets/logo-full.png" alt="노가리집 · 서부시장 한식포차" width="148" height="122"></div>
     <div class="kicker">서부시장 한식포차 · 노가리집</div>
-    <h1 class="headline">오늘 밤 <em>신청곡</em></h1>
-    <p class="lede">듣고 싶은 노래를 찾아 신청하세요.<br>신청한 순서대로 이어서 나와요.</p>
+    <h1 class="headline">노가리집 <em>신청곡</em></h1>
+    <p class="lede">신청한 순서대로 이어서 나와요.</p>
   </header>
 
-  <section class="card now" id="nowCard" aria-live="polite">
-    <div class="now-top">
+  <section class="walky" id="nowCard" aria-live="polite" aria-label="지금 나오는 노래">
+    <div class="walky-top">
       <span class="eyebrow"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>지금 나오는 노래</span>
       <span class="now-state"><i class="pip" aria-hidden="true"></i><span id="nowStateText">대기 중</span></span>
     </div>
-    <div class="now-title" id="nowTitle">아직 음악이 시작되지 않았어요</div>
-    <div class="now-meta" id="nowMeta">가게에서 음악을 켜면 여기에 표시돼요.</div>
-    <div class="disc" aria-hidden="true"></div>
+    <div class="walky-body">
+      <div class="walky-ctrl">
+        <div class="wk-brand">
+          <span class="wk-brand-ko">서부시장 노가리집</span>
+          <span class="wk-brand-en">NOGARI <b>WALKY</b></span>
+        </div>
+        <div class="wk-power"><i class="wk-led" aria-hidden="true"></i><span>POWER</span><span class="wk-switch" aria-hidden="true"></span></div>
+        <div class="wk-btns" aria-hidden="true">
+          <span class="wk-btn wk-rew">◀◀</span>
+          <span class="wk-btn wk-ff">▶▶</span>
+          <span class="wk-btn wk-play" id="wkPlay">▶</span>
+          <span class="wk-btn wk-stop" id="wkStop">■</span>
+          <span class="wk-btn wk-pause">❚❚</span>
+        </div>
+        <div class="wk-grille" aria-hidden="true"></div>
+        <div class="wk-stripes" aria-hidden="true"></div>
+      </div>
+      <div class="wk-deck">
+        <div class="wk-window">
+          <div class="wk-cassette">
+            <div class="wk-label">
+              <div class="wk-artist" id="nowArtist"></div>
+              <div class="wk-label-title" id="nowTitle">대기 중</div>
+              <div class="wk-label-meta" id="nowMeta">가게에서 음악을 켜면 여기에 표시돼요.</div>
+              <span class="wk-side" aria-hidden="true">A</span>
+            </div>
+            <div class="wk-reels" aria-hidden="true">
+              <span class="reel" id="reelL"><i></i></span>
+              <span class="wk-tape"></span>
+              <span class="reel" id="reelR"><i></i></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="card search" aria-labelledby="searchTitle">
@@ -351,8 +523,12 @@
         </div>
         <div id="titleHint" class="hint" aria-live="polite"></div>
 
-        <label class="field-label" for="memo">노래 제목 <span class="opt">(선택 · 링크를 넣으면 자동으로 채워요)</span></label>
-        <input id="memo" type="text" maxlength="80" autocomplete="off" placeholder="예: 임영웅 사랑은 늘 도망가">
+        <div class="memo-wrap" id="memoWrap">
+          <div class="memo-inner">
+            <label class="field-label" for="memo">노래 제목 <span class="opt">(선택 · 링크를 넣으면 자동으로 채워요)</span></label>
+            <input id="memo" type="text" maxlength="80" autocomplete="off" placeholder="예: 임영웅 사랑은 늘 도망가">
+          </div>
+        </div>
 
         <button type="button" id="submitBtn" class="primary">이 링크로 신청하기</button>
         <div id="formMsg" class="msg" role="status" aria-live="polite"></div>
@@ -377,6 +553,31 @@
   <section class="notice">
     <div class="notice-title">신청 안내</div>
     <p>신청곡은 <strong>대기열에 추가만</strong> 돼요.<br>재생 중인 곡을 끄거나 건너뛸 수는 없어요.</p>
+  </section>
+
+  <section class="card photo-card" id="photoCard" aria-labelledby="photoTitle">
+    <div class="photo-head">
+      <h2 id="photoTitle" class="field-label">📸 영수증 사진 출력</h2>
+      <span class="photo-quota" id="photoQuota">남은 출력: 5 / 5장</span>
+    </div>
+    <p class="photo-desc">사진을 넣으면 영수증에 찍힐 <strong>3:4 세로 흑백 사진</strong>으로 바꿔 드려요.</p>
+    <div class="photo-pick">
+      <label class="photo-btn camera" for="photoCamera">📷 카메라로 촬영</label>
+      <input id="photoCamera" class="sr-only" type="file" accept="image/*" capture="environment">
+      <label class="photo-btn" for="photoAlbum">🖼️ 앨범에서 선택</label>
+      <input id="photoAlbum" class="sr-only" type="file" accept="image/*">
+    </div>
+    <div id="photoStatus" class="hint" aria-live="polite"></div>
+    <div class="photo-preview-wrap" id="photoPreviewWrap" hidden>
+      <div class="receipt-paper" id="receiptPaper">
+        <div class="rp-shop">노가리집</div>
+        <canvas id="photoPreview" class="rp-photo" width="384" height="512" aria-label="영수증 사진 미리보기"></canvas>
+        <div class="rp-foot">어디서든 행복하세요</div>
+      </div>
+    </div>
+    <button type="button" id="photoPrintBtn" class="primary" disabled>영수증으로 출력하기</button>
+    <div id="photoMsg" class="msg" role="status" aria-live="polite"></div>
+    <p class="photo-note">영수증에는 <b>노가리집 · 사진 · 어디서든 행복하세요</b>만 찍혀요. 기기당 하루 5장까지예요.</p>
   </section>
 
   <footer class="foot">
@@ -435,6 +636,53 @@
   /* =====================================================================
    * 1. 상태 모양 / 정리
    * ===================================================================== */
+  // 포토 영수증 설정/대기열 (Firebase jukebox 안에 함께 둔다)
+  //   photoSettings: { enabled, dailyLimit, day:'YYYY-MM-DD', dayCount }
+  //   photoQueue:    [ { id, imageBase64, by, at, status:'pending'|'printed' } ]
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function defaultPhotoSettings() {
+    return { enabled: true, dailyLimit: 30, day: '', dayCount: 0 };
+  }
+  function cleanPhotoSettings(x) {
+    const s = (x && typeof x === 'object') ? x : {};
+    const day = typeof s.day === 'string' ? s.day.slice(0, 10) : '';
+    const sameDay = (day === todayStr());
+    return {
+      enabled: s.enabled !== false,
+      dailyLimit: Math.max(1, Math.min(200, Math.round(Number(s.dailyLimit) || 30))),
+      day: day,
+      dayCount: sameDay ? Math.max(0, Math.min(999, Math.round(Number(s.dayCount) || 0))) : 0
+    };
+  }
+  function cleanPhotoItem(x) {
+    if (!x || typeof x !== 'object') return null;
+    const b64 = (typeof x.imageBase64 === 'string') ? x.imageBase64 : '';
+    if (x.status !== 'printed' && (b64.length < 100 || b64.length > 400000)) return null;
+    return {
+      id: (typeof x.id === 'string' && x.id) ? x.id.slice(0, 40) : ('p_' + (Number(x.at) || 0).toString(36)),
+      imageBase64: b64.slice(0, 400000),
+      by: typeof x.by === 'string' ? x.by.slice(0, 30) : '',
+      at: Number(x.at) || 0,
+      status: (x.status === 'printed') ? 'printed' : 'pending'
+    };
+  }
+  function photoList(v) {
+    if (Array.isArray(v)) return v;
+    if (v && typeof v === 'object') return Object.keys(v).map(function (k) { return v[k]; });
+    return [];
+  }
+  // 사진 대기열·설정만 바뀌었는지 비교하기 위한 짧은 서명 (base64 본문은 빼고)
+  function photoSig(s) {
+    const ps = (s && s.photoSettings) || {};
+    const q = (s && s.photoQueue) || [];
+    let sig = (ps.enabled ? 1 : 0) + '|' + (ps.dailyLimit || 0) + '|' + (ps.day || '') + '|' + (ps.dayCount || 0) + '|';
+    for (let i = 0; i < q.length; i++) sig += q[i].id + ':' + q[i].status + ':' + (q[i].imageBase64 ? q[i].imageBase64.length : 0) + ';';
+    return sig;
+  }
+
   function defaultState() {
     return {
       v: 1,
@@ -447,7 +695,9 @@
       defaultPlaylist: DEFAULT_PLAYLIST.map(function (x) {
         return { id: 'd_' + x.videoId, videoId: x.videoId, title: x.title, by: '', at: 0 };
       }),
-      settings: { shuffleDefault: true, qrUrl: '' }
+      settings: { shuffleDefault: true, qrUrl: '' },
+      photoSettings: defaultPhotoSettings(),
+      photoQueue: []
     };
   }
 
@@ -487,7 +737,9 @@
       settings: {
         shuffleDefault: !!(raw.settings && raw.settings.shuffleDefault),
         qrUrl: (raw.settings && typeof raw.settings.qrUrl === 'string') ? raw.settings.qrUrl.slice(0, 500) : ''
-      }
+      },
+      photoSettings: cleanPhotoSettings(raw.photoSettings),
+      photoQueue: photoList(raw.photoQueue).map(cleanPhotoItem).filter(Boolean).slice(0, 12)
     };
   }
 
@@ -570,9 +822,14 @@
     }
 
     function accept(s) {
-      if (!s || !isNewer(s, cache)) return false;
-      cache = s;
-      return true;
+      if (!s) return false;
+      if (isNewer(s, cache)) { cache = s; return true; }
+      // 같은 rev에서 사진 대기열/설정만 바뀐 경우(포스 프린터가 인쇄 후 상태 변경·삭제) 원격 내용을 반영
+      if (s.rev === cache.rev && (s.updatedAt || 0) === (cache.updatedAt || 0) && photoSig(s) !== photoSig(cache)) {
+        cache = Object.assign({}, cache, { photoSettings: s.photoSettings, photoQueue: s.photoQueue });
+        return true;
+      }
+      return false;
     }
 
     function broadcast() {
@@ -1171,16 +1428,26 @@
     applyMsg.className = 'msg' + (kind ? ' ' + kind : '');
   }
 
+  // "가수 – 곡명" 형태면 가수와 곡명을 나눠 테이프 라벨에 올린다
+  function splitArtistTitle(t) {
+    const s = String(t || '').trim();
+    const m = s.match(/^(.{1,26}?)\s+[\u2013-]\s+(.+)$/);
+    if (m) return { artist: m[1].trim(), title: m[2].trim() };
+    return { artist: '', title: s };
+  }
+
   function render() {
     const s = Store.get();
 
-    // 지금 나오는 노래
+    // 지금 나오는 노래 — 카세트 플레이어 테이프 라벨
     const np = s.nowPlaying;
     const nowCard = $('nowCard');
     if (nowCard) nowCard.classList.toggle('playing', !!(np && np.videoId));
     $('nowStateText').textContent = (np && np.videoId) ? '재생 중' : '대기 중';
     if (np && np.videoId) {
-      $('nowTitle').textContent = np.title || '제목 미입력 (유튜브 영상)';
+      const tt = splitArtistTitle(np.title || '');
+      $('nowArtist').textContent = tt.artist;
+      $('nowTitle').textContent = tt.title || '제목 미입력 (유튜브 영상)';
       const bits = [];
       if (np.source === 'queue') bits.push('손님이 신청한 곡');
       else if (np.source === 'birthday') bits.push('🎂 생일축하 노래');
@@ -1188,7 +1455,8 @@
       if (np.by) bits.push(np.by);
       $('nowMeta').textContent = bits.join(' · ');
     } else {
-      $('nowTitle').textContent = '아직 음악이 시작되지 않았어요';
+      $('nowArtist').textContent = '';
+      $('nowTitle').textContent = '대기 중';
       $('nowMeta').textContent = '가게에서 음악을 켜면 여기에 표시돼요.';
     }
 
@@ -1232,6 +1500,346 @@
       li.appendChild(body);
       list.appendChild(li);
     });
+
+    renderPhotoUi(s);
+  }
+
+  /* =====================================================================
+   * 5-b. 영수증 사진 출력 (3:4 세로 고정 · 흑백 디더링 · 무한 출력 방지)
+   * ===================================================================== */
+  const PHOTO_W = 384, PHOTO_H = 512;          // 3:4 세로 고정, 감열지 저용량 1비트 PNG
+  const PHOTO_DEVICE_KEY = 'nogari_photo_device_v1';
+  const PHOTO_DEVICE_LIMIT = 5;                // 기기당 하루 5장
+  const PHOTO_COOLDOWN_MS = 10000;             // 요청 후 10초 쿨다운
+  const PHOTO_BUSY_MAX = 6;                    // 대기열 최대 6장
+
+  const photoPrintBtn = $('photoPrintBtn');
+  const photoStatus = $('photoStatus');
+  const photoMsg = $('photoMsg');
+  const photoPreviewWrap = $('photoPreviewWrap');
+  const photoPreview = $('photoPreview');
+  let photoCurrent = null;      // { imageBase64, bits } — 방금 만든 3:4 디더링 PNG
+  let photoBusy = false;        // 요청 전송 중
+  let photoCooldownUntil = 0;   // 쿨다운 종료 시각(ms)
+  let photoCooldownTimer = null;
+
+  function setPhotoStatus(text, kind) {
+    photoStatus.textContent = text || '';
+    photoStatus.className = 'hint' + (kind ? ' ' + kind : '');
+    photoStatus.dataset.kind = kind || '';
+  }
+  function setPhotoMsg(text, kind) {
+    photoMsg.textContent = text || '';
+    photoMsg.className = 'msg' + (kind ? ' ' + kind : '');
+  }
+
+  // 기기(브라우저)당 하루 출력 수 — localStorage
+  function readDeviceQuota() {
+    try {
+      const j = JSON.parse(localStorage.getItem(PHOTO_DEVICE_KEY) || 'null');
+      if (j && j.day === todayStr()) return Math.max(0, Math.min(PHOTO_DEVICE_LIMIT, Math.round(Number(j.count) || 0)));
+    } catch (e) {}
+    return 0;
+  }
+  function bumpDeviceQuota() {
+    const n = Math.min(PHOTO_DEVICE_LIMIT, readDeviceQuota() + 1);
+    try { localStorage.setItem(PHOTO_DEVICE_KEY, JSON.stringify({ day: todayStr(), count: n })); } catch (e) {}
+    return n;
+  }
+  function deviceRemaining() { return Math.max(0, PHOTO_DEVICE_LIMIT - readDeviceQuota()); }
+
+  // 요즘 출력 가능한 지 (관리자 OFF / 매장 하루 상한 / 기기 상한 / 대기열 꼭 참)
+  function photoBlockReason(s) {
+    const ps = (s && s.photoSettings) || defaultPhotoSettings();
+    if (ps.enabled === false) return '지금은 사진 출력을 잠시 쉬고 있어요.';
+    if ((Number(ps.dayCount) || 0) >= (Number(ps.dailyLimit) || 30)) return '오늘 매장 사진 출력이 다 됐어요. 내일 또 이용해 주세요.';
+    if (deviceRemaining() <= 0) return '이 기기에서는 오늘 5장을 다 출력했어요. 내일 또 이용해 주세요.';
+    return '';
+  }
+
+  function renderPhotoUi(s) {
+    if (!photoPrintBtn) return;
+    $('photoQuota').textContent = '남은 출력: ' + deviceRemaining() + ' / ' + PHOTO_DEVICE_LIMIT + '장';
+    const block = photoBlockReason(s);
+    const cooling = Date.now() < photoCooldownUntil;
+    const can = !!photoCurrent && !block && !cooling && !photoBusy;
+    photoPrintBtn.disabled = !can;
+    if (block) {
+      photoPrintBtn.textContent = '영수증으로 출력하기';
+      if (photoStatus.dataset.kind !== 'block') { photoStatus.textContent = block; photoStatus.className = 'hint'; photoStatus.dataset.kind = 'block'; }
+    } else if (cooling) {
+      photoPrintBtn.textContent = '출력 요청 완료! 잠시만 기다려 주세요';
+    } else {
+      photoPrintBtn.textContent = '영수증으로 출력하기';
+      if (photoStatus.dataset.kind === 'block') { photoStatus.textContent = ''; photoStatus.className = 'hint'; photoStatus.dataset.kind = ''; }
+    }
+  }
+
+  /* ── 1비트(흑/백) PNG 만들기 — 외부 라이브러리 없이 직접 ─────── */
+  const PNG_CRC_TABLE = (function () {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function pngCrc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = PNG_CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function pngChunk(type, data) {
+    const out = new Uint8Array(12 + data.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, data.length);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(data, 8);
+    dv.setUint32(8 + data.length, pngCrc32(out.subarray(4, 8 + data.length)));
+    return out;
+  }
+  function adler32(bytes) {
+    let a = 1, b = 0;
+    for (let i = 0; i < bytes.length; i++) { a = (a + bytes[i]) % 65521; b = (b + a) % 65521; }
+    return ((b << 16) | a) >>> 0;
+  }
+  // zlib(deflate, 무압축 stored 블록) — 모든 브라우저에서 동일 동작
+  function zlibStore(raw) {
+    const blocks = Math.max(1, Math.ceil(raw.length / 65535));
+    const out = new Uint8Array(2 + blocks * 5 + raw.length + 4);
+    let p = 0;
+    out[p++] = 0x78; out[p++] = 0x01;
+    for (let i = 0; i < blocks; i++) {
+      const start = i * 65535;
+      const len = Math.min(65535, raw.length - start);
+      out[p++] = (i === blocks - 1) ? 0x01 : 0x00;
+      out[p++] = len & 0xff; out[p++] = (len >>> 8) & 0xff;
+      out[p++] = (~len) & 0xff; out[p++] = ((~len) >>> 8) & 0xff;
+      out.set(raw.subarray(start, start + len), p);
+      p += len;
+    }
+    const ad = adler32(raw);
+    out[p++] = (ad >>> 24) & 0xff; out[p++] = (ad >>> 16) & 0xff; out[p++] = (ad >>> 8) & 0xff; out[p++] = ad & 0xff;
+    return out.subarray(0, p);
+  }
+  // bits: Uint8Array(w*h) — 1=검정(잉크), 0=흰 바탕. PNG 1비트 그레이스케일(0=검정,1=흰색)
+  function encodePng1Bit(bits, w, h) {
+    const rowBytes = (w + 7) >> 3;
+    const raw = new Uint8Array((rowBytes + 1) * h);
+    for (let y = 0; y < h; y++) {
+      const ro = y * (rowBytes + 1);
+      raw[ro] = 0;
+      for (let x = 0; x < w; x++) {
+        if (!bits[y * w + x]) raw[ro + 1 + (x >> 3)] |= (0x80 >> (x & 7));   // 흰색 = 1
+      }
+    }
+    const ihdr = new Uint8Array(13);
+    const dv = new DataView(ihdr.buffer);
+    dv.setUint32(0, w); dv.setUint32(4, h);
+    ihdr[8] = 1;   // bit depth 1
+    ihdr[9] = 0;   // color type 0 = grayscale
+    ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+    const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const parts = [sig, pngChunk('IHDR', ihdr), pngChunk('IDAT', zlibStore(raw)), pngChunk('IEND', new Uint8Array(0))];
+    let total = 0; parts.forEach(function (p) { total += p.length; });
+    const png = new Uint8Array(total);
+    let off = 0; parts.forEach(function (p) { png.set(p, off); off += p.length; });
+    return png;
+  }
+  function bytesToBase64(bytes) {
+    let s = '';
+    const CH = 0x8000;
+    for (let i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return btoa(s);
+  }
+
+  /* ── 사진 → 밝기 자동 보정(감마·대비) → Floyd–Steinberg 디더링 ── */
+  // 어두운 매장 실내/야간 사진이 새까맣게 뭉개지지 않도록: 어두우면 감마를 낮춰(밝게) 끌어올리고
+  // 2%·98% 분위로 대비를 살짝 펴 준다. 밝은 사진은 살짝만 눌러준다.
+  function enhanceLuma(src) {
+    const n = src.length;
+    const hist = new Uint32Array(256);
+    let sum = 0;
+    for (let i = 0; i < n; i++) { const v = src[i]; hist[v]++; sum += v; }
+    const mean0 = sum / n / 255;
+    // 백분위 (2%, 98%)
+    let lo = 0, hi = 255, acc = 0;
+    const tLo = n * 0.02, tHi = n * 0.98;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= tLo) { lo = v; break; } }
+    acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= tHi) { hi = v; break; } }
+    if (hi - lo < 24) { hi = Math.min(255, lo + 24); }
+    const black = lo * 0.75;
+    const white = Math.max(hi, black + 24);
+    const range = white - black;
+    // 대비 신장 후 평균
+    const lut = new Uint8Array(256);
+    let sum2 = 0;
+    for (let v = 0; v < 256; v++) {
+      let x = (v - black) / range;
+      x = x < 0 ? 0 : (x > 1 ? 1 : x);
+      lut[v] = Math.round(x * 255);
+      sum2 += x * hist[v];
+    }
+    const mean1 = sum2 / n;
+    // 감마: 어두우면(평균<0.44) 밝게 끌어올림, 너무 밝으면(평균>0.72) 살짝 눌러줌
+    let gamma = 1.0;
+    if (mean1 < 0.44) gamma = Math.max(0.52, Math.min(1.0, Math.log(0.46) / Math.log(Math.max(0.05, mean1))));
+    else if (mean1 > 0.72) gamma = Math.min(1.25, Math.log(0.66) / Math.log(Math.min(0.98, mean1)));
+    const gLut = new Uint8Array(256);
+    for (let v = 0; v < 256; v++) {
+      const x = v / 255;
+      const y = Math.pow(x, gamma);
+      // 살짝 S자(중간톤 대비) — 0.18 만큼만
+      const sc = y + 0.18 * (y * y * (3 - 2 * y) - y);
+      gLut[v] = Math.max(0, Math.min(255, Math.round(sc * 255)));
+    }
+    const out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) out[i] = gLut[lut[src[i]]];
+    return { data: out, mean0: mean0, mean1: mean1, gamma: gamma, lo: lo, hi: hi };
+  }
+
+  function ditherFloydSteinberg(luma, w, h) {
+    const buf = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) buf[i] = luma[i];
+    const bits = new Uint8Array(w * h);   // 1 = 검정
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const old = buf[i];
+        const isBlack = old < 128 ? 1 : 0;
+        bits[i] = isBlack;
+        const err = old - (isBlack ? 0 : 255);
+        if (x + 1 < w) buf[i + 1] += err * 7 / 16;
+        if (y + 1 < h) {
+          if (x > 0) buf[i + w - 1] += err * 3 / 16;
+          buf[i + w] += err * 5 / 16;
+          if (x + 1 < w) buf[i + w + 1] += err * 1 / 16;
+        }
+      }
+    }
+    return bits;
+  }
+
+  // 밝은/어두운 사진 보정 요약 문구 (미리보기 아래 안내)
+  function photoAdjustNote(info) {
+    if (info.mean0 < 0.33) return '어두운 사진이라 밝기를 자동으로 올렸어요.';
+    if (info.mean0 > 0.80) return '밝은 사진이라 대비를 자동으로 맞췄어요.';
+    return '';
+  }
+
+  function processPhotoFile(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) { setPhotoStatus('사진 파일(이미지)만 넣을 수 있어요.', 'error'); return; }
+    setPhotoMsg('', '');
+    setPhotoStatus('사진을 영수증용 흑백으로 바꾸는 중…', '');
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () {
+      try {
+        const ctx = photoPreview.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, PHOTO_W, PHOTO_H);
+        // 3:4 중앙 크롭(cover)
+        const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+        const target = PHOTO_W / PHOTO_H;
+        let cw = sw, ch = sh, sx = 0, sy = 0;
+        if (sw / sh > target) { cw = sh * target; sx = (sw - cw) / 2; }
+        else { ch = sw / target; sy = (sh - ch) / 2; }
+        ctx.drawImage(img, sx, sy, cw, ch, 0, 0, PHOTO_W, PHOTO_H);
+        const d = ctx.getImageData(0, 0, PHOTO_W, PHOTO_H).data;
+        const gray = new Uint8Array(PHOTO_W * PHOTO_H);
+        for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+          gray[p] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        }
+        const enh = enhanceLuma(gray);
+        window.__nogariPhotoLast = { mean0: enh.mean0, mean1: enh.mean1, gamma: enh.gamma, lo: enh.lo, hi: enh.hi, w: PHOTO_W, h: PHOTO_H, pngBytes: 0 };
+        const bits = ditherFloydSteinberg(enh.data, PHOTO_W, PHOTO_H);
+        // 미리보기 캔버스에 흑/백으로 그리기
+        const out = ctx.createImageData(PHOTO_W, PHOTO_H);
+        for (let p = 0, j = 0; p < bits.length; p++, j += 4) {
+          const v = bits[p] ? 0 : 255;
+          out.data[j] = v; out.data[j + 1] = v; out.data[j + 2] = v; out.data[j + 3] = 255;
+        }
+        ctx.putImageData(out, 0, 0);
+        const png = encodePng1Bit(bits, PHOTO_W, PHOTO_H);
+        window.__nogariPhotoLast.pngBytes = png.length;
+        photoCurrent = { imageBase64: bytesToBase64(png), bits: bits, bytes: png.length };
+        photoPreviewWrap.hidden = false;
+        const note = photoAdjustNote(enh);
+        setPhotoStatus((note ? note + ' ' : '') + '마음에 들면 아래 「영수증으로 출력하기」를 눌러 주세요. 다른 사진을 고르면 다시 바꿔요.', 'ok');
+        renderPhotoUi(Store.get());
+      } catch (e) {
+        console.error(e);
+        setPhotoStatus('사진을 바꾸지 못했어요. 다른 사진으로 다시 시도해 주세요.', 'error');
+      }
+    };
+    img.onerror = function () { setPhotoStatus('사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.', 'error'); };
+    img.src = url;
+  }
+
+  function requestPhotoPrint() {
+    if (!photoCurrent || photoBusy) return;
+    const s = Store.get();
+    const block = photoBlockReason(s);
+    if (block) { setPhotoMsg(block, 'error'); renderPhotoUi(s); return; }
+    if (Date.now() < photoCooldownUntil) return;
+    photoBusy = true;
+    renderPhotoUi(s);
+    setPhotoMsg('', '');
+    setPhotoStatus('영수증으로 출력 요청 보내는 중…', '');
+    const item = {
+      id: 'p_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      imageBase64: photoCurrent.imageBase64,
+      by: (whoInput.value || '').trim().slice(0, 30),
+      at: Date.now(),
+      status: 'pending'
+    };
+    let reason = '';
+    Store.update(function (draft) {
+      const ps = draft.photoSettings || (draft.photoSettings = defaultPhotoSettings());
+      if (ps.day !== todayStr()) { ps.day = todayStr(); ps.dayCount = 0; }
+      if (ps.enabled === false) { reason = 'disabled'; return false; }
+      const lim = Math.max(1, Math.min(200, Number(ps.dailyLimit) || 30));
+      if ((Number(ps.dayCount) || 0) >= lim) { reason = 'limit'; return false; }
+      const q = (draft.photoQueue || []).filter(function (p) { return p && p.status === 'pending'; });
+      if (q.length >= PHOTO_BUSY_MAX) { reason = 'busy'; return false; }
+      q.push(item);
+      draft.photoQueue = q;
+      ps.dayCount = (Number(ps.dayCount) || 0) + 1;
+      return true;
+    }).then(function (next) {
+      photoBusy = false;
+      if (!next) {
+        if (reason === 'disabled') setPhotoMsg('지금은 사진 출력을 잠시 쉬고 있어요.', 'error');
+        else if (reason === 'limit') setPhotoMsg('오늘 매장 사진 출력이 다 됐어요. 내일 또 이용해 주세요.', 'error');
+        else if (reason === 'busy') setPhotoMsg('지금 출력 요청이 밀려 있어요. 잠시 후 다시 시도해 주세요.', 'error');
+        else setPhotoMsg('출력 요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요.', 'error');
+        setPhotoStatus('', '');
+        renderPhotoUi(Store.get());
+        return;
+      }
+      bumpDeviceQuota();
+      setPhotoStatus('', '');
+      setPhotoMsg('출력 요청 완료!', 'ok');
+      toast('출력 요청 완료!');
+      photoCooldownUntil = Date.now() + PHOTO_COOLDOWN_MS;
+      renderPhotoUi(Store.get());
+      clearTimeout(photoCooldownTimer);
+      photoCooldownTimer = setTimeout(function () { renderPhotoUi(Store.get()); }, PHOTO_COOLDOWN_MS + 50);
+    });
+  }
+
+  if (photoPrintBtn) {
+    ['photoCamera', 'photoAlbum'].forEach(function (id) {
+      const el = $(id);
+      if (el) el.addEventListener('change', function () {
+        if (el.files && el.files[0]) processPhotoFile(el.files[0]);
+        el.value = '';
+      });
+    });
+    photoPrintBtn.addEventListener('click', requestPhotoPrint);
+    setInterval(function () { if (Date.now() < photoCooldownUntil + 200) renderPhotoUi(Store.get()); }, 1000);
   }
 
   /* =====================================================================
@@ -1391,8 +1999,17 @@
   /* =====================================================================
    * 7. 링크 직접 신청 (보조 수단) — 제목 자동 확인
    * ===================================================================== */
+  const memoWrap = $('memoWrap');
   let lookup = { videoId: null, status: 'idle', title: '', author: '', seq: 0 };
   let lookupTimer = null;
+
+  // 「노래 제목」 칸은 유튜브 링크가 들어왔을 때만 자연스럽게 나타난다
+  function setMemoVisible(show) {
+    if (!memoWrap) return;
+    memoWrap.classList.toggle('show', !!show);
+    memoWrap.setAttribute('aria-hidden', show ? 'false' : 'true');
+    try { memoWrap.inert = !show; } catch (e) {}
+  }
 
   function onUrlChanged() {
     clearTimeout(lookupTimer);
@@ -1401,9 +2018,13 @@
       lookup = { videoId: null, status: 'idle', title: '', author: '', seq: ++lookup.seq };
       titleHint.textContent = urlInput.value.trim() ? '유튜브 주소를 찾지 못했어요. youtu.be/… 나 youtube.com/watch?v=… 형태인지 확인해 주세요.' : '';
       titleHint.className = 'hint';
+      if (memoInput.dataset.auto === '1') { memoInput.value = ''; memoInput.dataset.auto = '0'; }
+      setMemoVisible(false);
       return;
     }
     if (lookup.videoId === id && (lookup.status === 'ok' || lookup.status === 'loading')) return;
+
+    setMemoVisible(true);   // 링크가 들어오면 제목 칸이 나타난다 (제목은 곧 자동으로 채워짐)
 
     const seq = ++lookup.seq;
     lookup = { videoId: id, status: 'loading', title: '', author: '', seq: seq };
@@ -1490,6 +2111,7 @@
       titleHint.textContent = '';
       titleHint.className = 'hint';
       lookup = { videoId: null, status: 'idle', title: '', author: '', seq: ++lookup.seq };
+      setMemoVisible(false);
       urlInput.focus();
     });
   }
@@ -1522,6 +2144,7 @@
   urlInput.addEventListener('paste', function () { setTimeout(onUrlChanged, 0); });
   memoInput.addEventListener('input', function () { memoInput.dataset.auto = '0'; });
   memoInput.dataset.auto = '0';
+  setMemoVisible(false);   // 링크를 넣기 전에는 제목 칸이 숨어 있다
 
   $('pasteBtn').addEventListener('click', function () {
     if (!navigator.clipboard || !navigator.clipboard.readText) {

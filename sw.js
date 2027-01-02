@@ -8,10 +8,11 @@
  *  - network-first: 항상 네트워크에서 최신 파일을 받아(HTTP 캐시는 no-cache로 재검증)
  *    player.html이 낡은 버전에 묶이지 않게 한다. 네트워크가 없을 때만 캐시로 대신 응답한다.
  *  - 알림 클릭(notificationclick) 시 새 창을 열지 않고 이미 열려 있는 주크박스 창을 포커스한다.
+ *  - v6: 화면 파일 자체는 그대로(guest/player)이고 캐시 이름만 올려 재접속 시 v6 화면이 바로 받아지게 한다.
  *    (manifest.json 의 launch_handler client_mode: focus-existing 과 함께, 아이콘·알림 재탭 때
  *     재생 중인 창이 새로 로드되며 노래가 끊기는 일을 막는 안전망)
  */
-const CACHE_NAME = 'nogari-jukebox-v5';
+const CACHE_NAME = 'nogari-jukebox-v6';
 const SCOPE_PATH = new URL('./', self.location.href).pathname; // 예: /nogari-jukebox/
 const CORE_ASSETS = [
   './',

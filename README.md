@@ -4,8 +4,8 @@
 
 | 파일 | 역할 | 여는 쪽 |
 |---|---|---|
-| `guest.html` | 손님용 신청 페이지 (모바일 세로 우선). **노래 제목 검색(원곡 우선 정렬)** → 결과 카드 탭으로 대기열에 추가. 유튜브 링크 직접 신청은 접이식 보조 수단. 정지·삭제·건너뛰기 버튼 없음 | 손님 폰 (QR) |
-| `player.html` | 매장 플레이어 + 사장님 컨트롤 (재생/일시정지, 다음 곡, 대기열 관리, **분위기 프리셋 6종 즉시 전환**, **📻 신청곡 후 비슷한 곡 이어 틀기**, **🎂 생일축하 즉시 틀기**, 기본곡 관리, 오후 5시 시작, 화면 꺼짐 방지, QR) | 매장 갤럭시 `Brave` / PC |
+| `guest.html` | 손님용 신청 페이지 (모바일 세로 우선). **노래 제목 검색(원곡 우선 정렬)** → 결과 카드 탭으로 대기열에 추가. 유튜브 링크 직접 신청은 접이식 보조 수단(링크를 넣으면 「노래 제목」 칸이 나타나 자동으로 채워짐). 아래쪽에 **📸 영수증 사진 출력** 카드(3:4 흑백 디더링 · 기기당 하루 5장). 정지·삭제·건너뛰기 버튼 없음 | 손님 폰 (QR) |
+| `player.html` | 매장 플레이어 + 사장님 컨트롤 (재생/일시정지, 다음 곡, 대기열 관리, **분위기 프리셋 6종 즉시 전환**, **📻 신청곡 후 비슷한 곡 이어 틀기**, **🎂 생일축하 즉시 틀기**, **📸 영수증 사진 출력 ON/OFF·오늘 출력 수·하루 상한**, 기본곡 관리, 오후 5시 시작, 화면 꺼짐 방지, QR) | 매장 갤럭시 `Brave` / PC |
 | `index.html` | 첫 화면 — 매장 플레이어 / 손님 신청곡으로 가는 링크 두 개 | 아무 주소나 열었을 때 |
 | `sw.js` · `manifest.json` · 아이콘 2종 | PWA(홈 화면 설치)용. Service Worker는 같은 출처의 주크박스 파일만 다루고 **외부 요청(Firebase·Google API 등)은 그대로 통과**시킴 | — |
 | `assets/logo-full.png` · `assets/logo-fish.png` | 브랜드 로고(상단 간판) · 노가리 심볼(푸터/브랜드 줄) — 표시 크기의 2~3배로 리사이즈·최적화한 PNG (원본 `nogari-poster/logo_transparent_color.png`, `brand-mockups/assets/logo-fish.png`) | — |
@@ -239,9 +239,15 @@ python -m http.server 8080
   queue: [ { id, videoId, title, by, at } ],      // 손님 신청 대기열 (신청 순서)
   nowPlaying: { id, videoId, title, by, source: 'queue'|'default'|'radio'|'birthday', startedAt } | null,
   defaultPlaylist: [ { id, videoId, title, by, at } ],
-  settings: { shuffleDefault: false, qrUrl: 'https://…/guest.html', radioAfterRequest: true }
+  settings: { shuffleDefault: false, qrUrl: 'https://…/guest.html', radioAfterRequest: true },
+  photoSettings: { enabled: true, dailyLimit: 30, day: '2027-01-02', dayCount: 5 },   // 📸 포토 영수증 (v6)
+  photoQueue: [ { id, imageBase64, by, at, status: 'pending' | 'printed' } ]            // 인쇄 대기 사진 (v6)
 }
 ```
+
+- v6(2027-01-02)에서 `photoSettings` · `photoQueue` 가 상태에 추가됐습니다. **`jukebox` 하위 경로만 허용하는 기존 영구 보안 규칙 안에서 그대로 동작**합니다.
+- `photoQueue` 의 `imageBase64` 는 손님 폰에서 만든 **384×512 1비트(흑/백) 디더링 PNG** 입니다. 포스 PC의 포토 인쇄기(`nogari-photo-printer.ps1`)가 인쇄한 직후 **곧바로 `imageBase64` 를 null 로 지우고** 항목도 삭제합니다(사진 데이터는 DB에 남지 않음).
+- 두 파일 모두 `accept()` 가 같은 `rev` 라도 **사진 대기열·설정만 바뀌면** 원격 내용을 반영합니다(프린터가 상태 변경·삭제한 것을 덮어쓰지 않기 위함). `normalize` 는 `photoSettings`·`photoQueue` 를 보존합니다.
 
 - `radioMode`·비슷한 곡 목록(`radioPool`/`radioQueue`)은 Firebase 상태가 아니라 **플레이어 탭 안의 실행 상태**입니다. (새로고침하면 라디오는 초기화되고, 신청곡이 다시 나오면 새로 찾음)
 - `settings.radioAfterRequest`: 📻 신청곡 후 비슷한 곡 이어 틀기 토글(값이 없으면 기본 켜짐).
@@ -295,3 +301,29 @@ YouTube IFrame API 자체에는 추천 기능이 없어, **플레이어가 신�
 - `manifest.json`: `theme_color: "#1d4ed8"`, `background_color: "#fbf7ee"` / `<meta name="theme-color">`도 세 페이지 모두 `#1d4ed8`.
 - `sw.js`: 캐시를 `nogari-jukebox-v3`로 올렸습니다(라디오 UI 반영). 외부 출처 통과 규칙은 그대로.
 - 기능(Firebase 실시간 동기화, 원곡 우선 검색, 링크 직접 신청 접이식, 분위기 프리셋 6종 137곡, 생일축하 즉시 틀기, 완전 정지, `userPaused`, 오후 5시 시작, Wake Lock, QR 만들기)은 로직 변경 없이 그대로입니다. `guest.html`의 「지금 나오는 노래」 카드만 재생 상태에 따라 `재생 중 / 대기 중` 표시가 바뀌도록 추가했습니다.
+
+---
+
+## 9. v6 — NOGARI WALKY 카세트 · 링크 제목칸 · 📸 영수증 사진 출력 (2027-01-02)
+
+### 손님 화면(`guest.html`)
+- 상단 타이틀 `오늘 밤 신청곡` → **`노가리집 신청곡`**, 서브 문구는 **`신청한 순서대로 이어서 나와요.`** 한 줄만 남김.
+- **「지금 나오는 노래」 카드 → 레트로 카세트 플레이어 `서부시장 노가리집 / NOGARI WALKY`**(노랑·블루·크림). 테이프 라벨에 실제 재생 곡의 가수·곡명이 표시되고, 재생 중에는 양쪽 릴이 회전 + `POWER` LED 점등 + `▶` 버튼이 눌린 상태. 대기 중에는 `대기 중` 표시 + `■` 버튼이 눌린 상태.
+- **유튜브 링크로 직접 신청하기**: 평소에는 「노래 제목」 입력 칸이 **숨겨져** 있고, 유튜브 링크를 입력·붙여넣기 하면(oEmbed/noembed 로 제목 조회) 그때 제목 칸이 자연스럽게 나타나 자동으로 채워짐. 링크를 지우면 다시 숨겨짐.
+- **📸 영수증 사진 출력 카드**(페이지 아래쪽, 노래 신청 영역 아래):
+  - `📷 카메라로 촬영`(`capture="environment"`) / `🖼️ 앨범에서 선택` 둘 다 지원 → **3:4 세로 중앙 크롭 → 자동 밝기·대비(감마) 보정 → Floyd–Steinberg 흑백 디더링**.
+  - 어두운 사진은 감마를 낮춰(밝게) 끌어올리고, 밝은 사진은 살짝 눌러 얼굴·사물이 뭉개지지 않게 함.
+  - 미리보기는 실제 출력과 같은 `노가리집 / (3:4 사진) / 어디서든 행복하세요` 영수증 모양.
+  - `[영수증으로 출력하기]` → **384×512 1비트 PNG**(브라우저에서 직접 만드는 저용량 흑백 PNG, 약 25KB) base64 를 `jukebox/photoQueue` 에 push → `출력 요청 완료!` · 요청 직후 **10초 쿨다운** · 중복 클릭 방지.
+  - **무한 출력 방지**: 기기당 하루 **5장**(localStorage, `남은 출력: N / 5장`), 매장 하루 총량 **기본 30장**(`photoSettings.dayCount`, Firebase 기준).
+  - 관리자가 사진 출력을 끄면(`photoSettings.enabled = false`) 손님 화면에서 버튼이 잠기고 `지금은 사진 출력을 잠시 쉬고 있어요.` 안내.
+
+### 매장 화면(`player.html`)
+- 사장님 컨트롤 아래 **`📸 영수증 사진 출력`** 카드: **ON/OFF 스위치**, `오늘 N / 30장` 표시, 하루 총량 상한(10/20/30/50/100장), 인쇄 대기 장수.
+- 인쇄는 매장 포스 PC의 **`nogari-printer-v3`**(`nogari-printer.ps1` + `nogari-photo-printer.ps1`)가 함.
+- 기존 기능(실시간 재생, v4 영구 로그·Media Session·`ST_ENDED` 안전 타이머, v5 `focus-existing`, 분위기 프리셋 6종, 비슷한 곡 이어 트기, 생일축하) 그대로 유지. `sw.js` 캐시 이름만 `nogari-jukebox-v6`.
+
+### 상태/Firebase
+- `photoSettings` · `photoQueue` 는 기존 `jukebox/` 하위에 그대로 저장 → **영구 보안 규칙 변경 불필요**.
+- 포스 프린터가 인쇄 후 `status="printed"` + `imageBase64=null` → `rev+1` → 항목 삭제. 두 화면의 `accept()` 가 같은 `rev` 에서도 사진 대기열·설정 변화를 반영하도록 보강.
+- ⚠️ 배포 직후 **열려 있던 예전 버전 탭**(v6 이전 코드)은 상태를 PUT 할 때 `photoQueue`/`photoSettings` 를 지울 수 있으니, 배포 후 매장 플레이어·손님 페이지를 한 번 새로고침해 주세요.
