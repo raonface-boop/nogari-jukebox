@@ -10,8 +10,10 @@
  *  - 알림 클릭(notificationclick) 시 새 창을 열지 않고 이미 열려 있는 주크박스 창을 포커스한다.
  *  - v6.1: 원본 카세트(Walky) 사진 · 신청곡 접수/영수증사진 출력 접수 타이틀 · 유튜브 제목 조회 성공/실패 UX ·
  *    사진 3:4 구도 맞춤(이동/확대) · 포토 영수증 상단 실제 노가리집 로고 — 캐시 이름만 올려 재접속 시 v6.1 화면이 바로 받아지게 한다.
+ *  - v6.2: 포토 영수증 미리보기 미세 조정 — 상단 로고 60% 축소 · 하단 문구 '언제나 행복하세요' · 사진-문구 여백 확대 ·
+ *    하단 문구 Regular 70% 크기 — 캐시 이름만 올려 재접속 시 v6.2 화면이 바로 받아지게 한다.
  */
-const CACHE_NAME = 'nogari-jukebox-v6.1';
+const CACHE_NAME = 'nogari-jukebox-v6.2';
 const SCOPE_PATH = new URL('./', self.location.href).pathname; // 예: /nogari-jukebox/
 const CORE_ASSETS = [
   './',

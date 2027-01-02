@@ -403,12 +403,14 @@
     width: 212px; padding: 12px 14px 13px; background: #fff;
     border: 1.5px solid var(--blue); border-radius: 8px; box-shadow: 3px 3px 0 var(--blue); text-align: center;
   }
-  .rp-logo { display: block; width: 84%; height: auto; margin: 0 auto; }
+  /* v6.2: 상단 로고를 v6.1(84%)의 60%로 축소 (84 × 0.6 = 50.4%) */
+  .rp-logo { display: block; width: 50.4%; height: auto; margin: 0 auto; }
   .rp-photo {
-    display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; margin: 8px 0 8px;
+    display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; margin: 8px 0 20px;
     image-rendering: pixelated; border: 1px solid rgba(0, 0, 0, .1); background: #fff;
   }
-  .rp-foot { font-size: 14px; font-weight: 800; letter-spacing: .01em; color: #000; }
+  /* v6.2: 하단 문구 — 굵게 해제(Regular) + 크기 70% (14px × 0.7 = 9.8px), 사진 아래 여백은 .rp-photo margin-bottom 20px */
+  .rp-foot { font-size: 9.8px; font-weight: 400; letter-spacing: .01em; color: #000; }
   .photo-card .primary { margin-top: 14px; }
   .photo-note { margin: 12px 0 0; font-size: 11.8px; line-height: 1.55; color: var(--blue-muted); }
   .photo-note b { color: var(--blue-ink); font-weight: 800; }
@@ -553,12 +555,12 @@
       <div class="receipt-paper" id="receiptPaper">
         <img class="rp-logo" src="assets/logo-receipt.png" alt="노가리집" width="320" height="189">
         <canvas id="photoPreview" class="rp-photo" width="384" height="512" aria-label="영수증 사진 미리보기"></canvas>
-        <div class="rp-foot">어디서든 행복하세요</div>
+        <div class="rp-foot">언제나 행복하세요</div>
       </div>
     </div>
     <button type="button" id="photoPrintBtn" class="primary" disabled>영수증으로 출력하기</button>
     <div id="photoMsg" class="msg" role="status" aria-live="polite"></div>
-    <p class="photo-note">영수증에는 <b>노가리집 로고 · 사진 · 어디서든 행복하세요</b>만 찍혀요. 기기당 하루 5장까지예요.</p>
+    <p class="photo-note">영수증에는 <b>노가리집 로고 · 사진 · 언제나 행복하세요</b>만 찍혀요. 기기당 하루 5장까지예요.</p>
   </section>
 
   <footer class="foot">
