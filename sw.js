@@ -12,8 +12,10 @@
  *    사진 3:4 구도 맞춤(이동/확대) · 포토 영수증 상단 실제 노가리집 로고 — 캐시 이름만 올려 재접속 시 v6.1 화면이 바로 받아지게 한다.
  *  - v6.2: 포토 영수증 미리보기 미세 조정 — 상단 로고 60% 축소 · 하단 문구 '언제나 행복하세요' · 사진-문구 여백 확대 ·
  *    하단 문구 Regular 70% 크기 — 캐시 이름만 올려 재접속 시 v6.2 화면이 바로 받아지게 한다.
+ *  - v6.3: 포토 영수증 상단 로고 20% 추가 축소 — 미리보기 로고 폭 50.4% → 40.3%(인쇄용 1비트 로고 192×113 → 154×91).
+ *    다른 UI·문구·여백은 v6.2 그대로 — 캐시 이름만 올려 재접속 시 v6.3 화면이 바로 받아지게 한다.
  */
-const CACHE_NAME = 'nogari-jukebox-v6.2';
+const CACHE_NAME = 'nogari-jukebox-v6.3';
 const SCOPE_PATH = new URL('./', self.location.href).pathname; // 예: /nogari-jukebox/
 const CORE_ASSETS = [
   './',
