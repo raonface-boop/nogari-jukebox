@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#1d4ed8">
 <meta name="format-detection" content="telephone=no">
 <title>서부시장 노가리집 · 신청곡</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap" rel="stylesheet">
 <style>
   /* ===================================================================
      B안 · 크림·블루 간판 (Retro Signboard)
@@ -62,21 +66,15 @@
   }
   .sign { display: inline-block; }
   .sign img { display: block; width: 148px; height: auto; }
-  .kicker {
-    display: flex; align-items: center; gap: 10px; margin-top: 12px;
-    font-size: 12px; font-weight: 800; letter-spacing: .13em; color: var(--blue);
-  }
-  .kicker::before, .kicker::after {
-    content: ''; display: block; width: 26px; height: 2px; border-radius: 1px;
-    background: var(--blue); opacity: .75;
-  }
   .headline {
-    margin: 8px 0 0; font-size: 36px; font-weight: 800; line-height: 1.22;
-    letter-spacing: -.02em; color: var(--blue);
+    margin: 14px 0 0; display: flex; flex-direction: column; align-items: center; gap: 7px;
+    font-weight: 800; line-height: 1.14; letter-spacing: -.03em; color: var(--blue);
   }
+  .headline .hl1 { font-size: clamp(28px, 9.2vw, 36px); white-space: nowrap; }
+  .headline .hl2 { font-size: clamp(21px, 7.3vw, 29px); white-space: nowrap; letter-spacing: -.04em; }
   .headline em { position: relative; z-index: 0; display: inline-block; font-style: normal; }
   .headline em::before {
-    content: ''; position: absolute; left: -2px; right: -2px; bottom: 3px; height: 36%; z-index: -1;
+    content: ''; position: absolute; left: -2px; right: -2px; bottom: 2px; height: 38%; z-index: -1;
     background: var(--yellow); transform: skewX(-6deg); border-radius: 2px;
   }
   .lede { margin: 10px 0 0; font-size: 13.5px; line-height: 1.6; color: #3d4f8a; }
@@ -96,12 +94,12 @@
   .field-label .opt { font-size: 12px; font-weight: 500; color: var(--blue-faint); }
   .count { font-size: 12px; font-weight: 800; color: var(--blue); margin-left: auto; }
 
-  /* ── 지금 나오는 노래 — 레트로 카세트 플레이어 (NOGARI WALKY) ──── */
+  /* ── 지금 나오는 노래 — 원본 카세트(Walky) 사진 + 테이프 라벨 곡명 ── */
   .eyebrow {
     display: inline-flex; align-items: center; gap: 8px;
-    padding: 3px 10px 3px 9px; border-radius: 8px;
+    padding: 4px 10px 4px 9px; border-radius: 8px;
     background: var(--blue); color: var(--cream);
-    font-size: 11.5px; font-weight: 800; letter-spacing: .1em; white-space: nowrap;
+    font-size: 11.5px; font-weight: 800; letter-spacing: .1em; white-space: nowrap; line-height: 1;
   }
   .eq { display: inline-flex; align-items: flex-end; gap: 2.5px; height: 12px; color: var(--yellow); }
   .eq i { display: block; width: 3px; border-radius: 1.5px; background: currentColor; }
@@ -110,7 +108,7 @@
   .eq i:nth-child(3) { height: 8px; }
   .eq i:nth-child(4) { height: 10px; }
   .now-state {
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; gap: 6px; line-height: 1;
     font-size: 11.5px; font-weight: 800; letter-spacing: .04em; color: var(--blue-deep); white-space: nowrap;
   }
   .pip { width: 6px; height: 6px; border-radius: 50%; display: inline-block; flex: none; background: var(--blue); box-shadow: 0 0 0 1px var(--blue-deep); }
@@ -118,112 +116,59 @@
   .walky:not(.playing) .pip { background: #ffe98a; box-shadow: 0 0 0 1px #3b4f8c; }
 
   .walky {
-    position: relative; margin-top: 16px; padding: 12px 12px 13px;
-    border: 2px solid var(--blue-deep); border-radius: 20px;
-    background: linear-gradient(180deg, #ffe473 0%, var(--yellow) 42%, #f3bd05 100%);
-    box-shadow: var(--shadow);
+    position: relative; margin-top: 16px; padding: 11px 11px 11px;
+    border: 2px solid var(--blue); border-radius: var(--radius);
+    background: var(--paper); box-shadow: var(--shadow);
   }
-  .walky::after {
-    content: ''; position: absolute; inset: 5px; border-radius: 15px;
-    border: 1.5px solid rgba(16, 36, 107, .18); pointer-events: none;
+  .walky-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 22px; margin-bottom: 9px;
   }
-  .walky-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .walky-body { position: relative; z-index: 1; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 9px; margin-top: 10px; align-items: stretch; }
-
-  .walky-ctrl { min-width: 0; display: flex; flex-direction: column; }
-  .wk-brand { line-height: 1; }
-  .wk-brand-ko { display: block; font-size: 10px; font-weight: 800; letter-spacing: .01em; color: var(--blue-deep); white-space: nowrap; }
-  .wk-brand-en {
-    display: block; margin-top: 4px; font-size: 15.5px; font-weight: 900; font-style: italic;
-    letter-spacing: -.03em; color: var(--blue); white-space: nowrap; text-shadow: 1px 1px 0 rgba(255, 255, 255, .55);
-    font-family: "Arial Black", "Segoe UI", var(--font);
+  .walky-deck {
+    position: relative; overflow: hidden; border-radius: 12px;
+    border: 1.5px solid rgba(16, 36, 107, .55); background: #0b0b0c; line-height: 0;
   }
-  .wk-brand-en b { color: var(--blue-deep); }
-  .wk-power {
-    display: flex; align-items: center; gap: 4px; margin-top: 7px;
-    font-size: 8px; font-weight: 800; letter-spacing: .09em; color: var(--blue-deep);
+  .walky-img { display: block; width: 100%; height: auto; }
+  /* 테이프 라벨의 손글씨 자리(원본 종이 띠)만 크림색 패치로 덮고 곡명을 올린다 */
+  .walky-label {
+    position: absolute; left: 44.90%; top: 22.54%; width: 46.42%; height: 13.38%;
+    pointer-events: none; line-height: 1;
   }
-  .wk-led { width: 6px; height: 6px; border-radius: 50%; background: #ffe98a; border: 1.5px solid var(--blue-deep); flex: none; }
-  .walky.playing .wk-led { background: var(--danger); box-shadow: 0 0 5px rgba(198, 40, 40, .75); }
-  .wk-switch {
-    margin-left: auto; width: 22px; height: 10px; border-radius: 3px; border: 1.5px solid var(--blue-deep);
-    background: repeating-linear-gradient(90deg, var(--blue-deep) 0 2px, #ffe98a 2px 4.5px);
+  .wl-patch {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(70% 130% at 18% 16%, rgba(255, 240, 212, .55), transparent 62%),
+      radial-gradient(60% 100% at 86% 88%, rgba(128, 90, 42, .2), transparent 70%),
+      linear-gradient(180deg, #e2caa4 0%, #dcc09a 46%, #d2b68c 100%);
+    clip-path: polygon(3.3% 0%, 90.2% 0%, 99.1% 31.6%, 100% 50.9%, 100% 100%, 83.6% 100%, 83.2% 91.2%, 13.6% 91.2%, 13.1% 100%, 0.2% 100%, 0.2% 17.5%, 1.4% 7%);
+    filter: blur(.9px);
   }
-  .wk-btns { display: flex; gap: 3px; margin-top: 8px; }
-  .wk-btn {
-    flex: 1 1 0; height: 26px; border-radius: 6px; display: grid; place-items: center;
-    font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -.05em;
-    border: 1.5px solid var(--blue-deep); background: var(--blue); color: var(--cream);
-    box-shadow: 0 2px 0 var(--blue-deep);
+  .wl-text {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    gap: .32em; padding: 7% 6% 0 6%; overflow: hidden; white-space: nowrap;
+    color: #1f2c62; font-family: "Nanum Pen Script", "Gaegu", "Apple SD Gothic Neo", var(--font);
+    font-weight: 400; letter-spacing: -.01em; line-height: 1;
+    text-shadow: 0 0 .4px rgba(31, 44, 98, .6);
   }
-  .wk-btn.wk-play, .wk-btn.wk-stop, .wk-btn.wk-pause { background: var(--cream); color: var(--blue-deep); }
-  .walky.playing .wk-btn.wk-play { transform: translateY(2px); box-shadow: none; background: var(--blue-deep); color: var(--yellow); }
-  .walky:not(.playing) .wk-btn.wk-stop { transform: translateY(2px); box-shadow: none; background: var(--blue-deep); color: var(--yellow); }
-  .wk-grille {
-    margin-top: 9px; height: 20px; border-radius: 7px;
-    background-image: radial-gradient(var(--blue-deep) 1.1px, transparent 1.35px);
-    background-size: 5px 5px; opacity: .62;
+  .wl-title { font-size: var(--wl-fs, 13px); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .wl-artist {
+    font-size: calc(var(--wl-fs, 13px) * .72); opacity: .9; flex: none; max-width: 42%;
+    overflow: hidden; text-overflow: ellipsis;
   }
-  .wk-stripes {
-    margin-top: 7px; height: 10px; border-radius: 3px; overflow: hidden;
-    background: repeating-linear-gradient(-58deg, var(--blue) 0 7px, #f2bc04 7px 13px, var(--blue-deep) 13px 20px, #f2bc04 20px 27px, var(--cream) 27px 32px, #f2bc04 32px 40px);
+  .wl-artist:empty { display: none; }
+  .wl-artist::before { content: '— '; opacity: .7; }
+  /* 원본 POWER 램프 자리에 재생 중일 때만 은은하게 깜빡이는 빛 (사진은 그대로) */
+  .wk-led-glow {
+    position: absolute; left: 7.21%; top: 30.16%; width: 2.2%; aspect-ratio: 1;
+    transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+    background: transparent; opacity: 0;
   }
-
-  .wk-deck {
-    min-width: 0; padding: 7px; border-radius: 14px; border: 2px solid var(--blue-deep);
-    background: linear-gradient(160deg, #2a4fe0 0%, var(--blue) 45%, var(--blue-deep) 100%);
-    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .16);
-    display: flex;
+  .walky.playing .wk-led-glow {
+    background: radial-gradient(circle, rgba(255, 130, 96, .85) 0%, rgba(255, 70, 40, .35) 52%, transparent 72%);
+    box-shadow: 0 0 10px 4px rgba(255, 70, 40, .5);
+    animation: wk-led-blink 1.6s ease-in-out infinite;
   }
-  .wk-window {
-    flex: 1; min-width: 0; padding: 6px; border-radius: 10px;
-    background: linear-gradient(180deg, rgba(5, 12, 40, .66), rgba(9, 19, 58, .52));
-    box-shadow: inset 0 1px 4px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .14);
-    display: flex;
-  }
-  .wk-cassette {
-    flex: 1; min-width: 0; padding: 7px 8px 6px; border-radius: 8px;
-    background: linear-gradient(180deg, #fffdf6 0%, var(--cream) 55%, var(--cream-2) 100%);
-    border: 1.5px solid #bfb183; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7);
-    display: flex; flex-direction: column;
-  }
-  .wk-label { position: relative; padding-bottom: 5px; border-bottom: 1.5px dashed rgba(16, 36, 107, .28); min-height: 46px; }
-  .wk-artist {
-    font-size: 10.5px; font-weight: 800; color: var(--blue); letter-spacing: -.01em;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px;
-  }
-  .wk-artist:empty { display: none; }
-  .wk-label-title {
-    margin-top: 1px; font-size: 14.5px; font-weight: 800; line-height: 1.24; letter-spacing: -.015em;
-    color: var(--blue-deep); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-    overflow: hidden; overflow-wrap: anywhere;
-  }
-  .wk-label-meta {
-    margin-top: 3px; padding-right: 13px; font-size: 9.5px; font-weight: 700; color: var(--blue-muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .wk-side {
-    position: absolute; right: 0; bottom: 5px; font-size: 10px; font-weight: 800;
-    color: var(--blue-deep); opacity: .75;
-  }
-  .wk-reels { display: flex; align-items: center; gap: 6px; margin-top: 7px; padding: 0 1px; }
-  .reel {
-    position: relative; flex: none; width: 32px; height: 32px; border-radius: 50%;
-    border: 1.5px solid var(--blue-deep);
-    background: radial-gradient(circle, var(--blue-deep) 0 3.5px, #fffdf6 3.5px 6.5px, var(--blue) 6.5px 10px, #fffdf6 10px 12.5px, var(--cream-2) 12.5px 100%);
-    will-change: transform;
-  }
-  .reel i {
-    position: absolute; inset: 8px; border-radius: 50%; border: 1.5px solid var(--blue-deep);
-    background: repeating-conic-gradient(var(--blue-deep) 0 22deg, var(--cream) 22deg 60deg);
-  }
-  .wk-tape {
-    flex: 1; height: 16px; border-radius: 4px; border: 1.5px solid var(--blue-deep);
-    background: linear-gradient(180deg, #2b3f94 0%, #0b1745 100%);
-  }
-  @keyframes wk-spin { to { transform: rotate(360deg); } }
-  .walky.playing .reel { animation: wk-spin 2.8s linear infinite; }
-  .walky.playing .wk-cassette { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 0 0 0 2px rgba(250, 204, 21, .55); }
+  @keyframes wk-led-blink { 0%, 100% { opacity: .95; } 50% { opacity: .2; } }
 
   /* ── 유튜브 링크 → 노래 제목 칸 (링크가 들어오면 나타남) ──────── */
   .memo-wrap {
@@ -249,6 +194,8 @@
   input:focus { box-shadow: 0 0 0 3px rgba(29, 78, 216, .18); }
   .search-row input { flex: 1; min-width: 0; }
   .hint { min-height: 19px; margin-top: 10px; font-size: 12.3px; line-height: 1.5; color: var(--blue-ink); }
+  .hint:empty { min-height: 0; margin-top: 0; }
+  .search .hint { margin-top: 6px; }
   .hint.ok { color: var(--blue); font-weight: 700; }
   .hint.error { color: var(--danger); font-weight: 700; }
 
@@ -332,9 +279,9 @@
   }
 
   /* ── 직접 링크 접이식 ──────────────────────────────────────────── */
-  details.direct { margin-top: 16px; border-top: 1.5px solid var(--blue-line); padding-top: 6px; }
+  details.direct { margin-top: 6px; border-top: 1.5px solid var(--blue-line); padding-top: 0; }
   details.direct > summary {
-    cursor: pointer; list-style: none; padding: 8px 2px;
+    cursor: pointer; list-style: none; padding: 5px 2px 3px;
     font-size: 13.5px; font-weight: 800; color: var(--blue);
   }
   details.direct > summary::-webkit-details-marker { display: none; }
@@ -408,16 +355,60 @@
   .photo-btn.camera { background: var(--yellow-tint); }
   .photo-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--blue); background: var(--blue-soft); }
   .photo-preview-wrap { margin-top: 14px; display: flex; justify-content: center; }
+  /* ── 3:4 구도 맞춤(드래그 이동 · 핀치/슬라이더 확대) ─────────── */
+  .crop-editor { margin-top: 14px; }
+  .crop-view {
+    position: relative; width: 100%; max-width: 234px; margin: 0 auto;
+    aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden;
+    border: 2px solid var(--blue); box-shadow: 3px 3px 0 var(--blue);
+    background: #111; touch-action: none; cursor: grab;
+  }
+  .crop-view:active { cursor: grabbing; }
+  .crop-canvas {
+    display: block; width: 100%; height: 100%; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-user-drag: none;
+  }
+  .crop-badge {
+    position: absolute; left: 8px; top: 8px; padding: 2px 8px 2px; border-radius: 99px;
+    background: rgba(16, 36, 107, .82); color: #fff; font-size: 11px; font-weight: 800;
+    letter-spacing: .02em; pointer-events: none;
+  }
+  .crop-tip { margin: 7px 0 0; font-size: 11.8px; line-height: 1.45; color: var(--blue-ink); text-align: center; }
+  .crop-tip b { color: var(--blue); font-weight: 800; }
+  .crop-controls { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .crop-zoom-label { flex: none; font-size: 12px; font-weight: 800; color: var(--blue); }
+  .crop-range {
+    flex: 1; min-width: 0; height: 34px; margin: 0; accent-color: var(--blue);
+    -webkit-appearance: none; appearance: none; background: transparent; touch-action: pan-x;
+  }
+  .crop-range::-webkit-slider-runnable-track {
+    height: 8px; border-radius: 99px; background: var(--blue-soft); border: 1.5px solid var(--blue);
+  }
+  .crop-range::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: -9.5px;
+    border-radius: 50%; background: var(--yellow); border: 2px solid var(--blue); box-shadow: 1px 1px 0 var(--blue);
+  }
+  .crop-range::-moz-range-track { height: 8px; border-radius: 99px; background: var(--blue-soft); border: 1.5px solid var(--blue); }
+  .crop-range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--blue); }
+  .crop-zoom-val {
+    flex: none; min-width: 44px; text-align: right; font-size: 12.5px; font-weight: 800;
+    color: var(--blue-deep); font-variant-numeric: tabular-nums;
+  }
+  .crop-reset {
+    flex: none; min-height: 38px; padding: 0 11px; border-radius: 10px; box-shadow: none;
+    font-size: 12.5px; font-weight: 800;
+  }
+  .crop-reset:active { box-shadow: 1px 1px 0 var(--blue); }
   .receipt-paper {
-    width: 246px; padding: 14px 16px 15px; background: #fff;
+    width: 212px; padding: 12px 14px 13px; background: #fff;
     border: 1.5px solid var(--blue); border-radius: 8px; box-shadow: 3px 3px 0 var(--blue); text-align: center;
   }
-  .rp-shop { font-size: 25px; font-weight: 900; letter-spacing: .02em; color: #000; line-height: 1.15; }
+  .rp-logo { display: block; width: 84%; height: auto; margin: 0 auto; }
   .rp-photo {
-    display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; margin: 9px 0 10px;
+    display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; margin: 8px 0 8px;
     image-rendering: pixelated; border: 1px solid rgba(0, 0, 0, .1); background: #fff;
   }
-  .rp-foot { font-size: 15px; font-weight: 800; letter-spacing: .01em; color: #000; }
+  .rp-foot { font-size: 14px; font-weight: 800; letter-spacing: .01em; color: #000; }
   .photo-card .primary { margin-top: 14px; }
   .photo-note { margin: 12px 0 0; font-size: 11.8px; line-height: 1.55; color: var(--blue-muted); }
   .photo-note b { color: var(--blue-ink); font-weight: 800; }
@@ -445,7 +436,7 @@
   @media (prefers-reduced-motion: reduce) {
     .toast { transition: none; }
     .memo-wrap { transition: none; }
-    .walky.playing .reel { animation: none; }
+    .walky.playing .wk-led-glow { animation: none; }
   }
 </style>
 </head>
@@ -454,48 +445,23 @@
 
   <header class="hero">
     <div class="sign"><img src="assets/logo-full.png" alt="노가리집 · 서부시장 한식포차" width="148" height="122"></div>
-    <div class="kicker">서부시장 한식포차 · 노가리집</div>
-    <h1 class="headline">노가리집 <em>신청곡</em></h1>
+    <h1 class="headline"><span class="hl1">신청곡 <em>접수</em></span><span class="hl2"><em>영수증사진</em> 출력 접수</span></h1>
     <p class="lede">신청한 순서대로 이어서 나와요.</p>
   </header>
 
   <section class="walky" id="nowCard" aria-live="polite" aria-label="지금 나오는 노래">
-    <div class="walky-top">
+    <div class="walky-head">
       <span class="eyebrow"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>지금 나오는 노래</span>
       <span class="now-state"><i class="pip" aria-hidden="true"></i><span id="nowStateText">대기 중</span></span>
     </div>
-    <div class="walky-body">
-      <div class="walky-ctrl">
-        <div class="wk-brand">
-          <span class="wk-brand-ko">서부시장 노가리집</span>
-          <span class="wk-brand-en">NOGARI <b>WALKY</b></span>
-        </div>
-        <div class="wk-power"><i class="wk-led" aria-hidden="true"></i><span>POWER</span><span class="wk-switch" aria-hidden="true"></span></div>
-        <div class="wk-btns" aria-hidden="true">
-          <span class="wk-btn wk-rew">◀◀</span>
-          <span class="wk-btn wk-ff">▶▶</span>
-          <span class="wk-btn wk-play" id="wkPlay">▶</span>
-          <span class="wk-btn wk-stop" id="wkStop">■</span>
-          <span class="wk-btn wk-pause">❚❚</span>
-        </div>
-        <div class="wk-grille" aria-hidden="true"></div>
-        <div class="wk-stripes" aria-hidden="true"></div>
-      </div>
-      <div class="wk-deck">
-        <div class="wk-window">
-          <div class="wk-cassette">
-            <div class="wk-label">
-              <div class="wk-artist" id="nowArtist"></div>
-              <div class="wk-label-title" id="nowTitle">대기 중</div>
-              <div class="wk-label-meta" id="nowMeta">가게에서 음악을 켜면 여기에 표시돼요.</div>
-              <span class="wk-side" aria-hidden="true">A</span>
-            </div>
-            <div class="wk-reels" aria-hidden="true">
-              <span class="reel" id="reelL"><i></i></span>
-              <span class="wk-tape"></span>
-              <span class="reel" id="reelR"><i></i></span>
-            </div>
-          </div>
+    <div class="walky-deck">
+      <img class="walky-img" src="assets/nogari-walky-original.jpg" width="922" height="426" alt="노가리집 카세트 플레이어" draggable="false">
+      <span class="wk-led-glow" aria-hidden="true"></span>
+      <div class="walky-label">
+        <div class="wl-patch" aria-hidden="true"></div>
+        <div class="wl-text">
+          <span class="wl-title" id="nowTitle">대기 중 — 곡을 신청해 보세요</span>
+          <span class="wl-artist" id="nowArtist"></span>
         </div>
       </div>
     </div>
@@ -525,7 +491,7 @@
 
         <div class="memo-wrap" id="memoWrap">
           <div class="memo-inner">
-            <label class="field-label" for="memo">노래 제목 <span class="opt">(선택 · 링크를 넣으면 자동으로 채워요)</span></label>
+            <label class="field-label" for="memo">노래 제목 <span class="opt">(직접 입력해 주세요)</span></label>
             <input id="memo" type="text" maxlength="80" autocomplete="off" placeholder="예: 임영웅 사랑은 늘 도망가">
           </div>
         </div>
@@ -560,7 +526,7 @@
       <h2 id="photoTitle" class="field-label">📸 영수증 사진 출력</h2>
       <span class="photo-quota" id="photoQuota">남은 출력: 5 / 5장</span>
     </div>
-    <p class="photo-desc">사진을 넣으면 영수증에 찍힐 <strong>3:4 세로 흑백 사진</strong>으로 바꿔 드려요.</p>
+    <p class="photo-desc">사진을 넣고 <strong>3:4 프레임 안에서 구도</strong>를 맞추면 영수증에 찍힐 흑백 사진으로 바꿔 드려요.</p>
     <div class="photo-pick">
       <label class="photo-btn camera" for="photoCamera">📷 카메라로 촬영</label>
       <input id="photoCamera" class="sr-only" type="file" accept="image/*" capture="environment">
@@ -568,16 +534,31 @@
       <input id="photoAlbum" class="sr-only" type="file" accept="image/*">
     </div>
     <div id="photoStatus" class="hint" aria-live="polite"></div>
+
+    <div class="crop-editor" id="cropEditor" hidden>
+      <div class="crop-view" id="cropView">
+        <canvas id="cropCanvas" class="crop-canvas" width="360" height="480" aria-label="3:4 사진 구도 맞추기 — 손가락으로 끌어서 이동, 두 손가락으로 확대·축소"></canvas>
+        <span class="crop-badge">3:4</span>
+      </div>
+      <p class="crop-tip"><b>끌어서 이동</b> · <b>두 손가락</b>으로 확대 (슬라이더 가능)</p>
+      <div class="crop-controls">
+        <label class="crop-zoom-label" for="photoZoom">확대</label>
+        <input id="photoZoom" class="crop-range" type="range" min="1" max="3" step="0.01" value="1">
+        <output id="photoZoomVal" class="crop-zoom-val" for="photoZoom">1.0x</output>
+        <button type="button" id="photoReset" class="ghost crop-reset">위치 초기화</button>
+      </div>
+    </div>
+
     <div class="photo-preview-wrap" id="photoPreviewWrap" hidden>
       <div class="receipt-paper" id="receiptPaper">
-        <div class="rp-shop">노가리집</div>
+        <img class="rp-logo" src="assets/logo-receipt.png" alt="노가리집" width="320" height="189">
         <canvas id="photoPreview" class="rp-photo" width="384" height="512" aria-label="영수증 사진 미리보기"></canvas>
         <div class="rp-foot">어디서든 행복하세요</div>
       </div>
     </div>
     <button type="button" id="photoPrintBtn" class="primary" disabled>영수증으로 출력하기</button>
     <div id="photoMsg" class="msg" role="status" aria-live="polite"></div>
-    <p class="photo-note">영수증에는 <b>노가리집 · 사진 · 어디서든 행복하세요</b>만 찍혀요. 기기당 하루 5장까지예요.</p>
+    <p class="photo-note">영수증에는 <b>노가리집 로고 · 사진 · 어디서든 행복하세요</b>만 찍혀요. 기기당 하루 5장까지예요.</p>
   </section>
 
   <footer class="foot">
@@ -1436,10 +1417,29 @@
     return { artist: '', title: s };
   }
 
+  // 테이프 라벨 위 글자가 라벨 폭을 넘지 않게 손글씨 크기를 자동으로 맞춘다
+  const wlTextEl = document.querySelector('.wl-text');
+  function fitLabelText() {
+    if (!wlTextEl) return;
+    const titleEl = $('nowTitle'), artistEl = $('nowArtist');
+    if (!titleEl || !artistEl) return;
+    const cs = getComputedStyle(wlTextEl);
+    const avail = wlTextEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    if (avail <= 0) return;
+    let fs = Math.max(9, Math.min(16, wlTextEl.clientWidth * 0.096));
+    const gapBase = wlTextEl.clientWidth * 0.008;
+    for (let i = 0; i < 48; i++) {
+      wlTextEl.style.setProperty('--wl-fs', fs.toFixed(2) + 'px');
+      const tw = titleEl.scrollWidth + (artistEl.textContent ? artistEl.scrollWidth + gapBase : 0);
+      if (tw <= avail + 0.5 || fs <= 7.2) break;
+      fs -= 0.3;
+    }
+  }
+
   function render() {
     const s = Store.get();
 
-    // 지금 나오는 노래 — 카세트 플레이어 테이프 라벨
+    // 지금 나오는 노래 — 원본 카세트 테이프 라벨 위에 곡명
     const np = s.nowPlaying;
     const nowCard = $('nowCard');
     if (nowCard) nowCard.classList.toggle('playing', !!(np && np.videoId));
@@ -1448,17 +1448,11 @@
       const tt = splitArtistTitle(np.title || '');
       $('nowArtist').textContent = tt.artist;
       $('nowTitle').textContent = tt.title || '제목 미입력 (유튜브 영상)';
-      const bits = [];
-      if (np.source === 'queue') bits.push('손님이 신청한 곡');
-      else if (np.source === 'birthday') bits.push('🎂 생일축하 노래');
-      else bits.push('매장 기본 플레이리스트');
-      if (np.by) bits.push(np.by);
-      $('nowMeta').textContent = bits.join(' · ');
     } else {
       $('nowArtist').textContent = '';
-      $('nowTitle').textContent = '대기 중';
-      $('nowMeta').textContent = '가게에서 음악을 켜면 여기에 표시돼요.';
+      $('nowTitle').textContent = '대기 중 — 곡을 신청해 보세요';
     }
+    fitLabelText();
 
     // 대기열
     const queue = s.queue || [];
@@ -1518,10 +1512,24 @@
   const photoMsg = $('photoMsg');
   const photoPreviewWrap = $('photoPreviewWrap');
   const photoPreview = $('photoPreview');
+  const cropEditor = $('cropEditor');
+  const cropView = $('cropView');
+  const cropCanvas = $('cropCanvas');
+  const photoZoom = $('photoZoom');
+  const photoZoomVal = $('photoZoomVal');
+  const photoResetBtn = $('photoReset');
+  const PHOTO_ZOOM_MIN = 1, PHOTO_ZOOM_MAX = 3;
+  const PHOTO_DEBOUNCE_MS = 160;               // 크롭/줌 조작 → 미리보기·PNG 갱신 디바운스
   let photoCurrent = null;      // { imageBase64, bits } — 방금 만든 3:4 디더링 PNG
   let photoBusy = false;        // 요청 전송 중
   let photoCooldownUntil = 0;   // 쿨다운 종료 시각(ms)
   let photoCooldownTimer = null;
+  // 3:4 프레임 구도 맞춤 상태 (원본 사진 px 기준)
+  let cropImg = null;                          // 불러온 원본 사진
+  let cropBase = { cw: 0, ch: 0 };             // 1.0x일 때 3:4 크롭 영역 크기
+  let cropState = { zoom: 1, cx: 0, cy: 0 };   // 확대 배율, 크롭 중심
+  let photoDirty = false;                      // 크롭이 바뀌어 미리보기/PNG를 다시 만들어야 함
+  let photoDebounceTimer = null;
 
   function setPhotoStatus(text, kind) {
     photoStatus.textContent = text || '';
@@ -1729,57 +1737,260 @@
     return '';
   }
 
+  /* ── 3:4 프레임 구도 맞춤 — 드래그 이동 · 핀치/슬라이더 확대(1.0x~3.0x) ── */
+  function clampCropState() {
+    if (!cropImg) return;
+    const sw = cropImg.naturalWidth, sh = cropImg.naturalHeight;
+    cropState.zoom = Math.max(PHOTO_ZOOM_MIN, Math.min(PHOTO_ZOOM_MAX, cropState.zoom));
+    const cw = cropBase.cw / cropState.zoom, ch = cropBase.ch / cropState.zoom;
+    cropState.cx = Math.min(Math.max(cropState.cx, cw / 2), sw - cw / 2);
+    cropState.cy = Math.min(Math.max(cropState.cy, ch / 2), sh - ch / 2);
+  }
+
+  function cropRect() {
+    const cw = cropBase.cw / cropState.zoom, ch = cropBase.ch / cropState.zoom;
+    return { sx: cropState.cx - cw / 2, sy: cropState.cy - ch / 2, sw: cw, sh: ch };
+  }
+
+  function syncZoomUi() {
+    if (photoZoom) photoZoom.value = String(Math.round(cropState.zoom * 100) / 100);
+    if (photoZoomVal) photoZoomVal.textContent = cropState.zoom.toFixed(1) + 'x';
+  }
+
+  function resetCrop() {
+    if (!cropImg) return;
+    const sw = cropImg.naturalWidth, sh = cropImg.naturalHeight;
+    const target = PHOTO_W / PHOTO_H;
+    let cw = sw, ch = sh;
+    if (sw / sh > target) cw = sh * target;
+    else ch = sw / target;
+    cropBase = { cw: cw, ch: ch };
+    cropState = { zoom: 1, cx: sw / 2, cy: sh / 2 };
+    syncZoomUi();
+  }
+
+  function drawCropView() {
+    if (!cropImg || !cropCanvas) return;
+    const ctx = cropCanvas.getContext('2d');
+    const r = cropRect();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(cropImg, r.sx, r.sy, r.sw, r.sh, 0, 0, cropCanvas.width, cropCanvas.height);
+  }
+
+  function scheduleReceiptUpdate(delay) {
+    photoDirty = true;
+    clearTimeout(photoDebounceTimer);
+    photoDebounceTimer = setTimeout(function () {
+      photoDebounceTimer = null;
+      renderReceiptFromCrop();
+    }, (delay === undefined) ? PHOTO_DEBOUNCE_MS : delay);
+  }
+
+  // 현재 크롭 구도 그대로 384×512 1비트 디더링 PNG를 만들어 미리보기에 반영
+  function renderReceiptFromCrop() {
+    if (!cropImg) return;
+    try {
+      const ctx = photoPreview.getContext('2d', { willReadFrequently: true });
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, PHOTO_W, PHOTO_H);
+      const rr = cropRect();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(cropImg, rr.sx, rr.sy, rr.sw, rr.sh, 0, 0, PHOTO_W, PHOTO_H);
+      const d = ctx.getImageData(0, 0, PHOTO_W, PHOTO_H).data;
+      const gray = new Uint8Array(PHOTO_W * PHOTO_H);
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        gray[p] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+      }
+      const enh = enhanceLuma(gray);
+      window.__nogariPhotoLast = {
+        mean0: enh.mean0, mean1: enh.mean1, gamma: enh.gamma, lo: enh.lo, hi: enh.hi,
+        w: PHOTO_W, h: PHOTO_H, pngBytes: 0,
+        zoom: cropState.zoom, cx: cropState.cx, cy: cropState.cy,
+        crop: { sx: rr.sx, sy: rr.sy, sw: rr.sw, sh: rr.sh }
+      };
+      const bits = ditherFloydSteinberg(enh.data, PHOTO_W, PHOTO_H);
+      // 미리보기 캔버스에 흑/백으로 그리기
+      const out = ctx.createImageData(PHOTO_W, PHOTO_H);
+      for (let p = 0, j = 0; p < bits.length; p++, j += 4) {
+        const v = bits[p] ? 0 : 255;
+        out.data[j] = v; out.data[j + 1] = v; out.data[j + 2] = v; out.data[j + 3] = 255;
+      }
+      ctx.putImageData(out, 0, 0);
+      const png = encodePng1Bit(bits, PHOTO_W, PHOTO_H);
+      window.__nogariPhotoLast.pngBytes = png.length;
+      photoCurrent = { imageBase64: bytesToBase64(png), bits: bits, bytes: png.length };
+      // 확인용 해시 (생성된 미리보기·전송 PNG가 같은 구도인지 비교)
+      let hh = 2166136261;
+      for (let hi = 0; hi < photoCurrent.imageBase64.length; hi++) { hh ^= photoCurrent.imageBase64.charCodeAt(hi); hh = Math.imul(hh, 16777619); }
+      window.__nogariPhotoLast.hash = (hh >>> 0).toString(16);
+      photoDirty = false;
+      photoPreviewWrap.hidden = false;
+      renderPhotoUi(Store.get());
+    } catch (e) {
+      console.error(e);
+      setPhotoStatus('사진을 바꾸지 못했어요. 다른 사진으로 다시 시도해 주세요.', 'error');
+    }
+  }
+
   function processPhotoFile(file) {
     if (!file) return;
     if (!/^image\//.test(file.type || '')) { setPhotoStatus('사진 파일(이미지)만 넣을 수 있어요.', 'error'); return; }
     setPhotoMsg('', '');
-    setPhotoStatus('사진을 영수증용 흑백으로 바꾸는 중…', '');
+    setPhotoStatus('사진을 불러오는 중…', '');
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = function () {
       try {
-        const ctx = photoPreview.getContext('2d', { willReadFrequently: true });
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, PHOTO_W, PHOTO_H);
-        // 3:4 중앙 크롭(cover)
-        const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
-        const target = PHOTO_W / PHOTO_H;
-        let cw = sw, ch = sh, sx = 0, sy = 0;
-        if (sw / sh > target) { cw = sh * target; sx = (sw - cw) / 2; }
-        else { ch = sw / target; sy = (sh - ch) / 2; }
-        ctx.drawImage(img, sx, sy, cw, ch, 0, 0, PHOTO_W, PHOTO_H);
-        const d = ctx.getImageData(0, 0, PHOTO_W, PHOTO_H).data;
-        const gray = new Uint8Array(PHOTO_W * PHOTO_H);
-        for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-          gray[p] = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
-        }
-        const enh = enhanceLuma(gray);
-        window.__nogariPhotoLast = { mean0: enh.mean0, mean1: enh.mean1, gamma: enh.gamma, lo: enh.lo, hi: enh.hi, w: PHOTO_W, h: PHOTO_H, pngBytes: 0 };
-        const bits = ditherFloydSteinberg(enh.data, PHOTO_W, PHOTO_H);
-        // 미리보기 캔버스에 흑/백으로 그리기
-        const out = ctx.createImageData(PHOTO_W, PHOTO_H);
-        for (let p = 0, j = 0; p < bits.length; p++, j += 4) {
-          const v = bits[p] ? 0 : 255;
-          out.data[j] = v; out.data[j + 1] = v; out.data[j + 2] = v; out.data[j + 3] = 255;
-        }
-        ctx.putImageData(out, 0, 0);
-        const png = encodePng1Bit(bits, PHOTO_W, PHOTO_H);
-        window.__nogariPhotoLast.pngBytes = png.length;
-        photoCurrent = { imageBase64: bytesToBase64(png), bits: bits, bytes: png.length };
+        cropImg = img;
+        cropEditor.hidden = false;
         photoPreviewWrap.hidden = false;
-        const note = photoAdjustNote(enh);
-        setPhotoStatus((note ? note + ' ' : '') + '마음에 들면 아래 「영수증으로 출력하기」를 눌러 주세요. 다른 사진을 고르면 다시 바꿔요.', 'ok');
-        renderPhotoUi(Store.get());
+        resetCrop();
+        drawCropView();
+        renderReceiptFromCrop();
+        const note = window.__nogariPhotoLast ? photoAdjustNote(window.__nogariPhotoLast) : '';
+        setPhotoStatus((note ? note + ' ' : '') + '프레임 안에서 끌어 옮기거나 확대해 구도를 맞춘 뒤 「영수증으로 출력하기」를 눌러 주세요.', 'ok');
       } catch (e) {
         console.error(e);
         setPhotoStatus('사진을 바꾸지 못했어요. 다른 사진으로 다시 시도해 주세요.', 'error');
       }
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 0);
     };
-    img.onerror = function () { setPhotoStatus('사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.', 'error'); };
+    img.onerror = function () {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      setPhotoStatus('사진을 읽지 못했어요. 다른 사진으로 다시 시도해 주세요.', 'error');
+    };
     img.src = url;
   }
 
+  /* ── 손가락 드래그 이동 + 두 손가락 핀치 확대 ─────────────────── */
+  const cropPointers = new Map();
+  let cropDrag = null;
+  let cropPinch = null;
+
+  function cropPoint(e) {
+    const rect = cropCanvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width || 1, h: rect.height || 1 };
+  }
+
+  function startPinch() {
+    const pts = Array.from(cropPointers.values());
+    if (pts.length < 2) return;
+    const a = pts[0], b = pts[1];
+    const rect = cropCanvas.getBoundingClientRect();
+    const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+    const d0 = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const r = cropRect();
+    cropPinch = {
+      d0: d0, zoom0: cropState.zoom,
+      px: r.sx + (midX / (rect.width || 1)) * r.sw,
+      py: r.sy + (midY / (rect.height || 1)) * r.sh
+    };
+  }
+
+  function onCropPointerDown(e) {
+    if (!cropImg) return;
+    e.preventDefault();
+    try { cropCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+    const p = cropPoint(e);
+    cropPointers.set(e.pointerId, p);
+    if (cropPointers.size === 1) {
+      cropDrag = { id: e.pointerId, x: p.x, y: p.y };
+      cropPinch = null;
+    } else if (cropPointers.size >= 2) {
+      cropDrag = null;
+      startPinch();
+    }
+  }
+
+  function onCropPointerMove(e) {
+    if (!cropImg || !cropPointers.has(e.pointerId)) return;
+    e.preventDefault();
+    const p = cropPoint(e);
+    cropPointers.set(e.pointerId, p);
+    const rect = cropCanvas.getBoundingClientRect();
+    const rw = rect.width || 1, rh = rect.height || 1;
+    if (cropPointers.size >= 2 && cropPinch) {
+      const pts = Array.from(cropPointers.values());
+      const a = pts[0], b = pts[1];
+      const midX = (a.x + b.x) / 2, midY = (a.y + b.y) / 2;
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const z = Math.max(PHOTO_ZOOM_MIN, Math.min(PHOTO_ZOOM_MAX, cropPinch.zoom0 * dist / cropPinch.d0));
+      cropState.zoom = z;
+      const cw = cropBase.cw / z, ch = cropBase.ch / z;
+      cropState.cx = cropPinch.px - (midX / rw - 0.5) * cw;
+      cropState.cy = cropPinch.py - (midY / rh - 0.5) * ch;
+      clampCropState();
+      syncZoomUi();
+      drawCropView();
+      scheduleReceiptUpdate();
+    } else if (cropDrag && cropDrag.id === e.pointerId) {
+      const r = cropRect();
+      const dx = (p.x - cropDrag.x) / rw * r.sw;
+      const dy = (p.y - cropDrag.y) / rh * r.sh;
+      cropState.cx -= dx;
+      cropState.cy -= dy;
+      cropDrag.x = p.x; cropDrag.y = p.y;
+      clampCropState();
+      drawCropView();
+      scheduleReceiptUpdate();
+    }
+  }
+
+  function onCropPointerEnd(e) {
+    cropPointers.delete(e.pointerId);
+    if (cropPointers.size < 2) cropPinch = null;
+    if (cropDrag && cropDrag.id === e.pointerId) cropDrag = null;
+    if (cropPointers.size === 1) {
+      const first = cropPointers.entries().next().value;
+      cropDrag = { id: first[0], x: first[1].x, y: first[1].y };
+    }
+  }
+
+  if (cropCanvas) {
+    cropCanvas.addEventListener('pointerdown', onCropPointerDown);
+    cropCanvas.addEventListener('pointermove', onCropPointerMove);
+    cropCanvas.addEventListener('pointerup', onCropPointerEnd);
+    cropCanvas.addEventListener('pointercancel', onCropPointerEnd);
+    cropCanvas.addEventListener('wheel', function (e) {
+      if (!cropImg) return;
+      e.preventDefault();
+      cropState.zoom = cropState.zoom * (e.deltaY < 0 ? 1.07 : 1 / 1.07);
+      clampCropState();
+      syncZoomUi();
+      drawCropView();
+      scheduleReceiptUpdate();
+    }, { passive: false });
+  }
+  if (photoZoom) {
+    photoZoom.addEventListener('input', function () {
+      if (!cropImg) return;
+      const z = Number(photoZoom.value) || 1;
+      cropState.zoom = z;
+      clampCropState();
+      if (photoZoomVal) photoZoomVal.textContent = cropState.zoom.toFixed(1) + 'x';
+      drawCropView();
+      scheduleReceiptUpdate();
+    });
+  }
+  if (photoResetBtn) {
+    photoResetBtn.addEventListener('click', function () {
+      if (!cropImg) return;
+      resetCrop();
+      drawCropView();
+      scheduleReceiptUpdate(0);
+    });
+  }
+
   function requestPhotoPrint() {
-    if (!photoCurrent || photoBusy) return;
+    if (photoBusy) return;
+    // 크롭/줌 조작 직후(디바운스 대기 중)라면, 지금 맞춰진 구도로 먼저 다시 만든 뒤 보낸다
+    if (cropImg && (photoDirty || photoDebounceTimer)) {
+      clearTimeout(photoDebounceTimer);
+      photoDebounceTimer = null;
+      renderReceiptFromCrop();
+    }
+    if (!photoCurrent) return;
     const s = Store.get();
     const block = photoBlockReason(s);
     if (block) { setPhotoMsg(block, 'error'); renderPhotoUi(s); return; }
@@ -2018,13 +2229,18 @@
       lookup = { videoId: null, status: 'idle', title: '', author: '', seq: ++lookup.seq };
       titleHint.textContent = urlInput.value.trim() ? '유튜브 주소를 찾지 못했어요. youtu.be/… 나 youtube.com/watch?v=… 형태인지 확인해 주세요.' : '';
       titleHint.className = 'hint';
-      if (memoInput.dataset.auto === '1') { memoInput.value = ''; memoInput.dataset.auto = '0'; }
+      memoInput.value = '';
+      memoInput.dataset.auto = '0';
       setMemoVisible(false);
       return;
     }
     if (lookup.videoId === id && (lookup.status === 'ok' || lookup.status === 'loading')) return;
 
-    setMemoVisible(true);   // 링크가 들어오면 제목 칸이 나타난다 (제목은 곧 자동으로 채워짐)
+    // 확인하는 동안에는 직접 입력 칸을 숨긴 채로 기다린다
+    //  → 성공하면 읽기용 미리보기(♪ 제목 — 채널)만, 실패할 때만 제목 입력 칸을 슬라이드로 노출
+    setMemoVisible(false);
+    memoInput.value = '';
+    memoInput.dataset.auto = '0';
 
     const seq = ++lookup.seq;
     lookup = { videoId: id, status: 'loading', title: '', author: '', seq: seq };
@@ -2041,15 +2257,14 @@
           lookup.author = info.author || '';
           titleHint.textContent = '♪ ' + info.title + (info.author ? ' — ' + info.author : '');
           titleHint.className = 'hint ok';
-          // 사용자가 직접 고친 적 없으면 제목 칸을 자동으로 채워 준다
-          if (!memoInput.value.trim() || memoInput.dataset.auto === '1') {
-            memoInput.value = info.title.slice(0, 80);
-            memoInput.dataset.auto = '1';
-          }
+          setMemoVisible(false);   // 자동 확인 성공 → 직접 입력 칸 없이 바로 이 링크로 신청
         } else {
           lookup.status = 'fail';
-          titleHint.textContent = '제목을 자동으로 가져오지 못했어요. 제목 칸에 직접 적어 주셔도 돼요.';
-          titleHint.className = 'hint';
+          lookup.title = '';
+          lookup.author = '';
+          titleHint.textContent = '제목을 자동으로 못 불러왔어요. 직접 입력해 주세요.';
+          titleHint.className = 'hint error';
+          setMemoVisible(true);    // 실패했을 때만 제목 입력 칸이 나타난다
         }
       });
     }, 450);
@@ -2174,6 +2389,11 @@
 
   Store.subscribe(render);
   render();
+  window.addEventListener('resize', fitLabelText);
+  if (document.fonts) {
+    try { document.fonts.ready.then(fitLabelText).catch(function () {}); } catch (e) {}
+    try { document.fonts.addEventListener('loadingdone', fitLabelText); } catch (e) {}
+  }
 })();
 </script>
 </body>
