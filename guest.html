@@ -2284,6 +2284,11 @@
       return;
     }
 
+    if (lookup.videoId === videoId && lookup.status === 'loading') {
+      setFormMsg('노래 제목을 확인하는 중이에요. 잠깐 뒤에 다시 눌러 주세요.', '');
+      return;
+    }
+
     const s = Store.get();
     if (s.queue.length >= MAX_QUEUE) {
       setFormMsg('지금은 대기열이 꽉 찼어요. 곡이 조금 빠진 뒤에 다시 넣어 주세요.', 'error');
