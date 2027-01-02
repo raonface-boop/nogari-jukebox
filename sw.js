@@ -14,8 +14,11 @@
  *    하단 문구 Regular 70% 크기 — 캐시 이름만 올려 재접속 시 v6.2 화면이 바로 받아지게 한다.
  *  - v6.3: 포토 영수증 상단 로고 20% 추가 축소 — 미리보기 로고 폭 50.4% → 40.3%(인쇄용 1비트 로고 192×113 → 154×91).
  *    다른 UI·문구·여백은 v6.2 그대로 — 캐시 이름만 올려 재접속 시 v6.3 화면이 바로 받아지게 한다.
+ *  - v6.4: 사진 3:4 구도 맞춤 '위치 조절' 수정(1.0x 오버스캔으로 모든 사진이 양방향으로 끌어 옮겨짐 · window 레벨 포인터/터치 폴백)
+ *    · player.html 의도치 않은 ST_PAUSED 자동 복구·3초 재생 건강 점검·음소거/볼륨 복구·라디오 대기 8초 제한.
+ *    캐시 이름을 올려 재접속 시 v6.4 화면이 바로 받아지게 한다.
  */
-const CACHE_NAME = 'nogari-jukebox-v6.3';
+const CACHE_NAME = 'nogari-jukebox-v6.4';
 const SCOPE_PATH = new URL('./', self.location.href).pathname; // 예: /nogari-jukebox/
 const CORE_ASSETS = [
   './',

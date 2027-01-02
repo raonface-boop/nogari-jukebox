@@ -361,12 +361,13 @@
     position: relative; width: 100%; max-width: 234px; margin: 0 auto;
     aspect-ratio: 3 / 4; border-radius: 14px; overflow: hidden;
     border: 2px solid var(--blue); box-shadow: 3px 3px 0 var(--blue);
-    background: #111; touch-action: none; cursor: grab;
+    background: #111; touch-action: none; cursor: grab; overscroll-behavior: contain;
   }
   .crop-view:active { cursor: grabbing; }
   .crop-canvas {
     display: block; width: 100%; height: 100%; touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-user-drag: none;
+    -webkit-touch-callout: none; pointer-events: auto;
   }
   .crop-badge {
     position: absolute; left: 8px; top: 8px; padding: 2px 8px 2px; border-radius: 99px;
@@ -542,7 +543,7 @@
         <canvas id="cropCanvas" class="crop-canvas" width="360" height="480" aria-label="3:4 사진 구도 맞추기 — 손가락으로 끌어서 이동, 두 손가락으로 확대·축소"></canvas>
         <span class="crop-badge">3:4</span>
       </div>
-      <p class="crop-tip"><b>끌어서 이동</b> · <b>두 손가락</b>으로 확대 (슬라이더 가능)</p>
+      <p class="crop-tip"><b>사진을 끌어서 이동</b> · <b>확대 슬라이더</b>로 크기 조절</p>
       <div class="crop-controls">
         <label class="crop-zoom-label" for="photoZoom">확대</label>
         <input id="photoZoom" class="crop-range" type="range" min="1" max="3" step="0.01" value="1">
@@ -1521,6 +1522,9 @@
   const photoZoomVal = $('photoZoomVal');
   const photoResetBtn = $('photoReset');
   const PHOTO_ZOOM_MIN = 1, PHOTO_ZOOM_MAX = 3;
+  // v6.4: 1.0x(처음 상태)에서도 사방으로 사진을 끌어 옮길 수 있게, 3:4 cover 영역보다 18% 넓게(오버스캔) 자른다.
+  //       예전에는 3:4 사진이 1.0x에서 프레임과 정확히 겹쳐 이동 범위가 0 → "위치 조절이 안 되는" 것처럼 보였다.
+  const CROP_PAN_BASE = 1.18;
   const PHOTO_DEBOUNCE_MS = 160;               // 크롭/줌 조작 → 미리보기·PNG 갱신 디바운스
   let photoCurrent = null;      // { imageBase64, bits } — 방금 만든 3:4 디더링 PNG
   let photoBusy = false;        // 요청 전송 중
@@ -1766,6 +1770,7 @@
     let cw = sw, ch = sh;
     if (sw / sh > target) cw = sh * target;
     else ch = sw / target;
+    cw = cw / CROP_PAN_BASE; ch = ch / CROP_PAN_BASE;
     cropBase = { cw: cw, ch: ch };
     cropState = { zoom: 1, cx: sw / 2, cy: sh / 2 };
     syncZoomUi();
@@ -1865,15 +1870,21 @@
     img.src = url;
   }
 
-  /* ── 손가락 드래그 이동 + 두 손가락 핀치 확대 ─────────────────── */
+  /* ── 손가락 드래그 이동 + 두 손가락 핀치 확대 (v6.4 보강) ─────────
+   *  - 좌표 계산은 캔버스 기준, 이벤트는 .crop-view(테두리 포함)에서 받는다.
+   *  - move/up/cancel 은 window에서도 받는다: 손가락이 캔버스 밖으로 나가거나
+   *    setPointerCapture 가 실패해도 드래그가 끊기지 않는다.
+   *  - Pointer Events 가 없는 구형 브라우저는 touch 이벤트(passive:false)로 같은 로직을 탄다.
+   * ─────────────────────────────────────────────────────────────── */
   const cropPointers = new Map();
   let cropDrag = null;
   let cropPinch = null;
 
-  function cropPoint(e) {
+  function cropPointFromClient(clientX, clientY) {
     const rect = cropCanvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width || 1, h: rect.height || 1 };
+    return { x: clientX - rect.left, y: clientY - rect.top, w: rect.width || 1, h: rect.height || 1 };
   }
+  function cropPoint(e) { return cropPointFromClient(e.clientX, e.clientY); }
 
   function startPinch() {
     const pts = Array.from(cropPointers.values());
@@ -1890,14 +1901,10 @@
     };
   }
 
-  function onCropPointerDown(e) {
-    if (!cropImg) return;
-    e.preventDefault();
-    try { cropCanvas.setPointerCapture(e.pointerId); } catch (err) {}
-    const p = cropPoint(e);
-    cropPointers.set(e.pointerId, p);
+  function cropPointerStart(id, p) {
+    cropPointers.set(id, p);
     if (cropPointers.size === 1) {
-      cropDrag = { id: e.pointerId, x: p.x, y: p.y };
+      cropDrag = { id: id, x: p.x, y: p.y };
       cropPinch = null;
     } else if (cropPointers.size >= 2) {
       cropDrag = null;
@@ -1905,11 +1912,10 @@
     }
   }
 
-  function onCropPointerMove(e) {
-    if (!cropImg || !cropPointers.has(e.pointerId)) return;
-    e.preventDefault();
-    const p = cropPoint(e);
-    cropPointers.set(e.pointerId, p);
+  // 움직임을 처리했으면 true
+  function cropPointerMove(id, p) {
+    if (!cropImg || !cropPointers.has(id)) return false;
+    cropPointers.set(id, p);
     const rect = cropCanvas.getBoundingClientRect();
     const rw = rect.width || 1, rh = rect.height || 1;
     if (cropPointers.size >= 2 && cropPinch) {
@@ -1926,7 +1932,9 @@
       syncZoomUi();
       drawCropView();
       scheduleReceiptUpdate();
-    } else if (cropDrag && cropDrag.id === e.pointerId) {
+      return true;
+    }
+    if (cropDrag && cropDrag.id === id) {
       const r = cropRect();
       const dx = (p.x - cropDrag.x) / rw * r.sw;
       const dy = (p.y - cropDrag.y) / rh * r.sh;
@@ -1936,24 +1944,83 @@
       clampCropState();
       drawCropView();
       scheduleReceiptUpdate();
+      return true;
     }
+    return false;
   }
 
-  function onCropPointerEnd(e) {
-    cropPointers.delete(e.pointerId);
+  function cropPointerEnd(id) {
+    if (!cropPointers.has(id)) return;
+    cropPointers.delete(id);
     if (cropPointers.size < 2) cropPinch = null;
-    if (cropDrag && cropDrag.id === e.pointerId) cropDrag = null;
+    if (cropDrag && cropDrag.id === id) cropDrag = null;
     if (cropPointers.size === 1) {
       const first = cropPointers.entries().next().value;
       cropDrag = { id: first[0], x: first[1].x, y: first[1].y };
     }
   }
 
+  function cropReleaseAll() {
+    cropPointers.clear();
+    cropDrag = null;
+    cropPinch = null;
+  }
+
+  /* Pointer Events (Android Chrome·Brave·Samsung Internet·iOS Safari 13+) */
+  function onCropPointerDown(e) {
+    if (!cropImg) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    const capEl = cropView || cropCanvas;
+    try { capEl.setPointerCapture(e.pointerId); } catch (err) {}
+    cropPointerStart(e.pointerId, cropPoint(e));
+  }
+  function onCropPointerMove(e) {
+    if (!cropPointers.has(e.pointerId)) return;
+    cropPointerMove(e.pointerId, cropPoint(e));
+  }
+  function onCropPointerEnd(e) {
+    cropPointerEnd(e.pointerId);
+  }
+
+  /* touch 이벤트 폴백 (Pointer Events 미지원 브라우저) */
+  function onCropTouchStart(e) {
+    if (!cropImg) return;
+    if (e.cancelable) e.preventDefault();   // 페이지 스크롤·확대 제스처 차단
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      cropPointerStart('t' + t.identifier, cropPointFromClient(t.clientX, t.clientY));
+    }
+  }
+  function onCropTouchMove(e) {
+    if (!cropPointers.size) return;
+    let handled = false;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (cropPointerMove('t' + t.identifier, cropPointFromClient(t.clientX, t.clientY))) handled = true;
+    }
+    if (handled && e.cancelable) e.preventDefault();
+  }
+  function onCropTouchEnd(e) {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      cropPointerEnd('t' + e.changedTouches[i].identifier);
+    }
+  }
+
   if (cropCanvas) {
-    cropCanvas.addEventListener('pointerdown', onCropPointerDown);
-    cropCanvas.addEventListener('pointermove', onCropPointerMove);
-    cropCanvas.addEventListener('pointerup', onCropPointerEnd);
-    cropCanvas.addEventListener('pointercancel', onCropPointerEnd);
+    const downEl = cropView || cropCanvas;
+    if (window.PointerEvent) {
+      downEl.addEventListener('pointerdown', onCropPointerDown);
+      window.addEventListener('pointermove', onCropPointerMove, { passive: true });
+      window.addEventListener('pointerup', onCropPointerEnd, { passive: true });
+      window.addEventListener('pointercancel', onCropPointerEnd, { passive: true });
+    } else {
+      downEl.addEventListener('touchstart', onCropTouchStart, { passive: false });
+      window.addEventListener('touchmove', onCropTouchMove, { passive: false });
+      window.addEventListener('touchend', onCropTouchEnd, { passive: false });
+      window.addEventListener('touchcancel', onCropTouchEnd, { passive: false });
+    }
+    window.addEventListener('blur', cropReleaseAll);
     cropCanvas.addEventListener('wheel', function (e) {
       if (!cropImg) return;
       e.preventDefault();

@@ -1368,6 +1368,8 @@
   let radioPool = [];            // 찾아 둔 비슷한 곡 전체 (최대 12곡)
   let radioQueue = [];           // 이어 틀 순서
   let waitingForRadio = false;   // 신청곡은 끝났는데 비슷한 곡을 아직 찾는 중
+  let radioWaitTimer = null;     // v6.4: 비슷한 곡이 너무 늦으면 기본곡으로 이어 틀기 위한 시간 제한
+  const RADIO_WAIT_MAX_MS = 8000;
   const recentVideoIds = [];     // 최근 재생 20곡 (현재 곡·최근 곡 반복 방지)
 
   function rememberRecent(videoId) {
@@ -1752,6 +1754,23 @@
       render();
       if (waitingForRadio && !userPaused && playerReady && player) {
         waitingForRadio = false;
+        if (radioWaitTimer) { clearTimeout(radioWaitTimer); radioWaitTimer = null; }
+        playNext('비슷한 곡 준비 완료');
+      }
+    }).catch(function (err) {
+      // v6.4: 검색·정리 중 예외가 나도 라디오 대기가 영구히 멈추지 않게 프리셋으로 폴백한다
+      if (mySeq !== radioSeq || !radioMode) return;
+      radioLoading = false;
+      log('📻 비슷한 곡 준비 오류 — 프리셋으로 이어가기: ' + ((err && err.message) || err));
+      const p = pickFallbackPreset(seed);
+      radioKind = 'preset';
+      radioPresetName = p.name;
+      radioPool = radioTracksFromPreset(p, seed);
+      refillRadioQueue();
+      render();
+      if (waitingForRadio && !userPaused && playerReady && player) {
+        waitingForRadio = false;
+        if (radioWaitTimer) { clearTimeout(radioWaitTimer); radioWaitTimer = null; }
         playNext('비슷한 곡 준비 완료');
       }
     });
@@ -1769,6 +1788,7 @@
     radioPool = [];
     radioQueue = [];
     waitingForRadio = false;
+    if (radioWaitTimer) { clearTimeout(radioWaitTimer); radioWaitTimer = null; }
     if (wasActive) log('📻 비슷한 곡 이어 틀기 해제' + (reason ? ' · ' + reason : ''));
     render();
   }
@@ -1835,6 +1855,10 @@
   const $ = function (id) { return document.getElementById(id); };
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    return Math.floor(s / 60) + ':' + pad2(s % 60);
+  }
   function nowTime() {
     const d = new Date();
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
@@ -1905,13 +1929,76 @@
   }
 
   /* =====================================================================
-   * 4-2. ST_ENDED 누락 방지 타이머
+   * 4-2. ST_ENDED 누락 방지 타이머 + 종료 처리 중복 방지
    *   - 곡이 ST_PLAYING 으로 들어가면 남은 시간 + 5초 뒤에 확인해,
    *     ST_ENDED 이거나 currentTime >= duration - 2 이면 다음 곡으로 강제 전환한다.
+   *   - ST_ENDED 이벤트·안전 타이머·주기 점검이 같은 곡의 종료를 동시에 처리하지 않도록
+   *     advanceAfterEnd() 한 곳을 거친다.
    *   - 일시정지·완전정지·오류·다음 곡 전환 시 즉시 해제한다.
+   *   - v6.4: 끝나지 않았는데 PAUSED·미시작 상태로 남으면 포기하지 않고
+   *     자동 재개를 예약하거나 몇 번 더 확인한 뒤 다음 곡으로 넘긴다.
    * ===================================================================== */
   function clearEndFallback() {
     if (endFallbackTimer) { clearTimeout(endFallbackTimer); endFallbackTimer = null; }
+  }
+
+  // 곡 종료 후 다음 곡으로 넘기는 일은 모두 여기로 (이벤트·타이머·점검이 겹쳐도 한 번만)
+  let advancing = false;
+  let advanceGuardTimer = null;
+  function advanceAfterEnd(reason) {
+    if (advancing) return false;
+    advancing = true;
+    cancelAutoResume();
+    try { playNext(reason); } catch (e) { log('다음 곡 전환 오류: ' + ((e && e.message) || e)); }
+    if (advanceGuardTimer) clearTimeout(advanceGuardTimer);
+    advanceGuardTimer = setTimeout(function () { advanceGuardTimer = null; advancing = false; }, 1500);
+    return true;
+  }
+
+  function onEndFallbackFire(token, vid, attempt) {
+    endFallbackTimer = null;
+    if (userPaused || !player || !current) return;
+    if (token !== loadToken || vid !== current.videoId) return;   // 다른 곡으로 바뀜·정지·오류
+    let st = -1, cur2 = 0, dur2 = 0;
+    try { st = player.getPlayerState(); } catch (e) {}
+    try { cur2 = Number(player.getCurrentTime()); } catch (e) { cur2 = 0; }
+    try { dur2 = Number(player.getDuration()); } catch (e) { dur2 = 0; }
+    const hasDur = isFinite(dur2) && dur2 > 0;
+    const finished = (st === ST_ENDED) || (hasDur && cur2 >= dur2 - 2);
+    if (!finished) {
+      if (st === ST_PLAYING || st === ST_BUFFERING) {
+        scheduleEndFallback(true);            // 아직 재생 중 — 남은 시간으로 다시 예약
+      } else if (st === ST_PAUSED) {
+        // 끝나지 않았는데 멈춰 있음 → 자동 재개를 예약하고 5초 뒤 다시 확인 (최대 3번)
+        scheduleAutoResume('ST_PAUSED');
+        if ((attempt || 0) < 3) {
+          endFallbackTimer = setTimeout(function () { onEndFallbackFire(token, vid, (attempt || 0) + 1); }, 5000);
+        } else {
+          log('⏱ 일시정지 상태가 계속됨 — 주기 점검에 맡김');
+        }
+      } else if ((attempt || 0) < 2) {
+        // 종료도 재생도 아닌 상태(-1·5 등) — 3초 뒤 한 번 더 확인
+        log('⏱ 종료 확인 중 (상태 ' + st + ' · ' + fmtTime(cur2) + '/' + fmtTime(dur2) + ')');
+        endFallbackTimer = setTimeout(function () { onEndFallbackFire(token, vid, (attempt || 0) + 1); }, 3000);
+      } else {
+        log('⏱ 종료 확인 실패(상태 ' + st + ') — 다음 곡으로 넘김');
+        advanceAfterEnd('종료 확인 실패 · 다음 곡');
+      }
+      return;
+    }
+    isPlaying = false;
+    loading = false;
+    lastKnownState = ST_ENDED;
+    if (birthdayMode) {
+      birthdayMode = false;
+      log('🎂 생일축하 끝(종료 신호 누락 감지) — 원래 대기열/분위기로 복귀');
+      render();
+      advanceAfterEnd('생일축하 끝 · 원래 재생 복귀');
+      return;
+    }
+    log('⏱ ST_ENDED 누락 감지 — 다음 곡으로 강제 전환');
+    render();
+    advanceAfterEnd('백그라운드 자동 전환');
   }
 
   function scheduleEndFallback(retry) {
@@ -1934,39 +2021,134 @@
     const waitMs = remainSec * 1000 + 5000;
     const token = loadToken;
     const vid = current.videoId;
-    log('⏱ 종료 감지 예약: ' + Math.round(remainSec) + '초 + 5초');
-    endFallbackTimer = setTimeout(function () {
-      endFallbackTimer = null;
-      if (userPaused || !player || !current) return;
-      if (token !== loadToken || vid !== current.videoId) return;   // 다른 곡으로 바뀜·정지·오류
-      let st = -1, cur2 = 0, dur2 = 0;
-      try { st = player.getPlayerState(); } catch (e) {}
-      try { cur2 = Number(player.getCurrentTime()); } catch (e) { cur2 = 0; }
-      try { dur2 = Number(player.getDuration()); } catch (e) { dur2 = 0; }
-      const finished = (st === ST_ENDED) || (isFinite(dur2) && dur2 > 0 && cur2 >= dur2 - 2);
-      if (!finished) {
-        if (st === ST_PLAYING || st === ST_BUFFERING) {
-          scheduleEndFallback(true);   // 아직 재생 중 — 남은 시간으로 다시 예약
-        } else {
-          log('⏱ 종료 감지 타이머 해제 (상태 ' + st + ' · 아직 끝 아님)');
-        }
-        return;
-      }
-      isPlaying = false;
-      loading = false;
-      lastKnownState = ST_ENDED;
-      if (birthdayMode) {
-        birthdayMode = false;
-        log('🎂 생일축하 끝(종료 신호 누락 감지) — 원래 대기열/분위기로 복귀');
-        render();
-        playNext('생일축하 끝 · 원래 재생 복귀');
-        return;
-      }
-      log('⏱ ST_ENDED 누락 감지 — 다음 곡으로 강제 전환');
-      render();
-      playNext('백그라운드 자동 전환');
-    }, waitMs);
+    log('⏱ 종료 감지 예약: ' + Math.round(remainSec) + '초 + 5초 · ' + audioStateText());
+    endFallbackTimer = setTimeout(function () { onEndFallbackFire(token, vid, 0); }, waitMs);
   }
+
+  /* =====================================================================
+   * 4-2b. 소리 확인 · 재생 건강 체크 · 의도치 않은 일시정지 자동 복구 (v6.4)
+   *   실기기 로그(01/02 17:56:34): 새 곡이 PLAYING 된 같은 초에 ST_PAUSED 가 찍혀
+   *   (사장님이 누른 적 없음) 그대로 멈췄고 다음 곡으로 넘어가지 못했다.
+   *   - userPaused === false 일 때만: 0.5초 뒤 playVideo() 재시도 (최대 3회, 간격 0.5 → 1.2 → 2.5초)
+   *     로그: [자동 복구] 의도치 않은 ST_PAUSED → playVideo 재시도 (1/3)
+   *   - 일시정지 버튼·완전정지·잠금화면 pause 로 userPaused === true 가 된 경우는 절대 재개하지 않는다.
+   *   - YouTube 플레이어가 음소거·저음량이면 unMute()/setVolume(100) 으로 되돌린다.
+   *   - 3초마다 상태를 확인해 ①종료(ENDED)인데 다음 곡으로 안 갔으면 넘기고
+   *     ②일시정지로 남았으면(끝난 곡이 아니면) 자동 재개를 예약하고
+   *     ③재생 중인데 안전 타이머가 없으면(ST_PLAYING 이벤트를 놓친 경우) 새로 예약한다.
+   * ===================================================================== */
+  const HEALTH_MS = 3000;
+  const AUTO_RESUME_MAX = 3;
+  const AUTO_RESUME_DELAYS = [500, 1200, 2500];
+  let autoResumeCount = 0;
+  let autoResumeTimer = null;
+  let autoResumeGaveUp = false;
+  let audibleFixLogged = false;
+
+  function cancelAutoResume() {
+    if (autoResumeTimer) { clearTimeout(autoResumeTimer); autoResumeTimer = null; }
+  }
+  function resetAutoResume() {
+    cancelAutoResume();
+    autoResumeCount = 0;
+    autoResumeGaveUp = false;
+  }
+
+  // 의도치 않은(ST_PAUSED 등) 멈춤 → 잠시 뒤 playVideo() 로 되살린다. 사용자가 멈춘 것(userPaused)은 제외.
+  function scheduleAutoResume(reason) {
+    if (userPaused || !player || !current) return;
+    if (autoResumeTimer) return;                       // 이미 예약됨
+    if (autoResumeCount >= AUTO_RESUME_MAX) {
+      if (!autoResumeGaveUp) {
+        autoResumeGaveUp = true;
+        log('⚠ 자동 복구 ' + AUTO_RESUME_MAX + '회 후에도 멈춤 — 일시정지 버튼으로 다시 재생해 주세요');
+      }
+      return;
+    }
+    const delay = AUTO_RESUME_DELAYS[Math.min(autoResumeCount, AUTO_RESUME_DELAYS.length - 1)];
+    autoResumeCount++;
+    const n = autoResumeCount;
+    const token = loadToken;
+    log('[자동 복구] 의도치 않은 ' + reason + ' → playVideo 재시도 (' + n + '/' + AUTO_RESUME_MAX + ')');
+    autoResumeTimer = setTimeout(function () {
+      autoResumeTimer = null;
+      if (userPaused || !player || !current || token !== loadToken) return;
+      let st = -1;
+      try { st = player.getPlayerState(); } catch (e) {}
+      if (st === ST_PLAYING || st === ST_BUFFERING) return;   // 이미 다시 재생 중
+      if (st === ST_ENDED) { advanceAfterEnd('종료 상태 감지'); return; }   // 끝난 곡이면 다음 곡으로
+      try { player.playVideo(); } catch (e) {}
+      setMediaPlaybackState('playing');
+    }, delay);
+  }
+
+  function audioStateText() {
+    try {
+      let muted = false, vol = 100;
+      try { muted = (typeof player.isMuted === 'function') ? !!player.isMuted() : false; } catch (e) {}
+      try { vol = Number(player.getVolume()); } catch (e) {}
+      if (!isFinite(vol)) vol = 100;
+      vol = Math.round(vol);
+      return muted ? ('🔇 음소거 · 볼륨 ' + vol + '%') : ('볼륨 ' + vol + '%');
+    } catch (e) { return ''; }
+  }
+
+  // 음소거·볼륨 0 이면 되돌린다. 이상이 있던 경우 한 곡당 한 번만 로그.
+  function ensureAudible(where) {
+    if (!player) return;
+    let muted = false, vol = 100;
+    try { muted = (typeof player.isMuted === 'function') ? !!player.isMuted() : false; } catch (e) {}
+    try { vol = Number(player.getVolume()); } catch (e) {}
+    if (!isFinite(vol)) vol = 100;
+    if (!muted && vol >= 100) return;
+    if (muted) { try { player.unMute(); } catch (e) {} }
+    if (vol < 100) { try { player.setVolume(100); } catch (e) {} }
+    if (!audibleFixLogged) {
+      audibleFixLogged = true;
+      log('🔊 소리가 꺼진 상태였음(' + (muted ? '음소거·' : '') + '볼륨 ' + Math.round(vol) + '%) → 100%로 되돌림' + (where ? ' · ' + where : ''));
+    }
+  }
+
+  function playbackHealthCheck() {
+    if (!playerReady || !player || !current || userPaused) return;
+    let st = -1, cur = 0, dur = 0;
+    try { st = player.getPlayerState(); } catch (e) { return; }
+    try { cur = Number(player.getCurrentTime()); } catch (e) { cur = 0; }
+    try { dur = Number(player.getDuration()); } catch (e) { dur = 0; }
+    ensureAudible('주기 점검');
+    const hasDur = isFinite(dur) && dur > 0;
+    // ① 재생 중인데 ST_PLAYING 이벤트를 놓쳤으면(loading 이 남아 있으면) 상태를 바로잡고 안전 타이머를 건다
+    if (st === ST_PLAYING) {
+      if (loading || !isPlaying) {
+        loading = false; isPlaying = true; consecutiveErrors = 0; lastKnownState = ST_PLAYING;
+        clearWatchdog();
+        setMediaPlaybackState('playing');
+        render();
+      }
+      if (!endFallbackTimer && !watchdog) scheduleEndFallback();
+      return;
+    }
+    if (st === ST_BUFFERING) return;
+    // ② 플레이어는 종료 상태인데 우리가 아직 다음 곡으로 안 넘어갔으면 → 다음 곡
+    if (st === ST_ENDED && !advancing) {
+      log('⏱ (점검) 플레이어가 종료 상태 — 다음 곡으로');
+      isPlaying = false; loading = false; lastKnownState = ST_ENDED;
+      render();
+      advanceAfterEnd('종료 상태 감지');
+      return;
+    }
+    // ③ 재생 중이어야 하는데 일시정지 상태면 → 끝난 곡인지 보고 자동 재개 예약 또는 다음 곡
+    if (st === ST_PAUSED && !loading) {
+      if (hasDur && cur >= dur - 1.5) {
+        log('⏱ (점검) 끝난 곡이 일시정지로 남아 있음 — 다음 곡으로');
+        render();
+        advanceAfterEnd('종료 상태 감지');
+        return;
+      }
+      scheduleAutoResume('ST_PAUSED');
+    }
+  }
+
 
   /* =====================================================================
    * 4-3. Media Session API — 안드로이드 Brave 백그라운드 메모리 킬 방지
@@ -2153,13 +2335,18 @@
       // 사용자가 일시정지/정지했는데 늦게 도착한 PLAYING 이벤트라면 곧바로 다시 멈춘다 (모바일 Brave 대비)
       if (userPaused) { try { if (player) player.pauseVideo(); } catch (err) {} return; }
       clearWatchdog();
+      cancelAutoResume();              // 재생이 확인됐으면 예약된 자동 복구는 취소 (횟수는 새 곡에서만 초기화)
+      advancing = false;               // 새 곡이 실제로 재생됐으니 '전환 중' 잠금 해제
+      if (advanceGuardTimer) { clearTimeout(advanceGuardTimer); advanceGuardTimer = null; }
       isPlaying = true;
       loading = false;
       consecutiveErrors = 0;
       setMediaPlaybackState('playing');
+      ensureAudible('재생 시작');      // 음소거·볼륨 0 으로 시작하면 바로 되돌린다
       scheduleEndFallback();   // 백그라운드에서 ST_ENDED가 누락돼도 다음 곡으로 넘어가게
       render();
     } else if (st === ST_ENDED) {
+      if (advancing) { log('🎵 ST_ENDED (이미 다음 곡으로 넘어가는 중 — 무시)'); return; }   // 늦게 도착한 이전 곡의 종료 신호
       clearWatchdog();
       clearEndFallback();
       isPlaying = false;
@@ -2170,17 +2357,30 @@
         birthdayMode = false;
         log('🎂 생일축하 끝 — 원래 대기열/분위기로 복귀');
         render();
-        playNext('생일축하 끝 · 원래 재생 복귀');
+        advanceAfterEnd('생일축하 끝 · 원래 재생 복귀');
         return;
       }
       render();
-      playNext('곡 종료');
+      advanceAfterEnd('곡 종료');
     } else if (st === ST_PAUSED) {
       clearWatchdog();
       clearEndFallback();
       isPlaying = false;
       loading = false;
-      log('⏸ ST_PAUSED' + (userPaused ? ' · 정지 상태' : ''));
+      let pcur = 0, pdur = 0;
+      try { pcur = Number(player.getCurrentTime()); } catch (e) { pcur = 0; }
+      try { pdur = Number(player.getDuration()); } catch (e) { pdur = 0; }
+      log('⏸ ST_PAUSED' + (userPaused ? ' · 정지 상태' : '') + ' · ' + fmtTime(pcur) + '/' + fmtTime(pdur));
+      if (!userPaused) {
+        // v6.4: 사용자가 누른 게 아닌데 멈춘 경우 → 끝난 곡이면 다음 곡, 아니면 자동 재개 예약
+        if (isFinite(pdur) && pdur > 0 && pcur >= pdur - 1.5) {
+          log('⏱ 끝난 곡이 일시정지로 남음 — 다음 곡으로');
+          render();
+          advanceAfterEnd('종료 상태 감지');
+          return;
+        }
+        scheduleAutoResume('ST_PAUSED');
+      }
       setMediaPlaybackState(current ? 'paused' : 'none');
       render();
     } else if (st === ST_BUFFERING) {
@@ -2254,6 +2454,8 @@
   function loadVideo(videoId) {
     clearWatchdog();
     clearEndFallback();
+    resetAutoResume();            // 새 곡: 자동 재개 횟수 초기화
+    audibleFixLogged = false;
     loading = true;
     isPlaying = false;
     const token = ++loadToken;
@@ -2371,6 +2573,16 @@
         waitingForRadio = true;
         setNotice('📻 신청곡이 끝나 비슷한 곡을 준비하고 있어요… 잠시만요.', '');
         render();
+        // v6.4: 준비가 오래 걸리면(8초) 기다리지 않고 원래 분위기 기본곡으로 이어 틀어 끊김을 막는다
+        if (radioWaitTimer) clearTimeout(radioWaitTimer);
+        radioWaitTimer = setTimeout(function () {
+          radioWaitTimer = null;
+          if (!waitingForRadio || userPaused) return;
+          waitingForRadio = false;
+          log('📻 비슷한 곡 준비가 늦어 — 원래 분위기로 이어서 튼다');
+          exitRadio('비슷한 곡 준비 시간 초과');
+          playNext('라디오 준비 시간 초과 · 기본곡');
+        }, RADIO_WAIT_MAX_MS);
         return;
       }
       if (consecutiveErrors >= 6) exitRadio('연속 재생 실패');
@@ -2507,6 +2719,7 @@
   function fullStop(reason) {
     exitRadio('완전 정지');
     userPaused = true;
+    cancelAutoResume();
     birthdayMode = false;
     resumeCandidate = null;
     pendingResume = null;
@@ -2552,6 +2765,7 @@
       }
       if (st === ST_PAUSED || st === 5 || st === -1 || lastKnownState === ST_PAUSED) {
         userPaused = false;
+        resetAutoResume();
         clearPlainNotice();
         try { player.playVideo(); } catch (e) {}
         render();
@@ -2567,6 +2781,7 @@
   // ── 일시정지 (버튼·잠금화면 공용) : 상태값이 어떻든 확실히 pauseVideo()를 부르고 UI를 즉시 바꾼다 ──
   function pausePlayback() {
     userPaused = true;
+    cancelAutoResume();            // 사용자가 멈춘 것 → 자동 재개 금지
     clearWatchdog();
     clearEndFallback();
     clearTimeout(retryTimer); retryTimer = null;
@@ -2587,6 +2802,7 @@
   // ── 재생 / 이어하기 (버튼·잠금화면 공용) ──
   function resumePlayback() {
     userPaused = false;
+    resetAutoResume();
     clearPlainNotice();
     clearTimeout(retryTimer); retryTimer = null;
     try { player.playVideo(); } catch (e) {}
@@ -2877,6 +3093,23 @@
     if (document.visibilityState === 'visible' && wakeWanted && !wakeLock) {
       enableWakeLock(true);
     }
+  });
+
+  // v6.4: 화면을 다시 켠(앱으로 돌아온) 순간, 재생 중이어야 하는 곡이 일시정지로 남아 있으면 다시 재생을 시도한다.
+  //   (백그라운드에서 자동 복구 playVideo() 가 막혔던 경우를 여기서 구제 — 사용자가 멈춘 것(userPaused)은 제외)
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    if (!playerReady || !player || !current || userPaused) return;
+    resetAutoResume();               // 화면을 다시 켰으니 자동 복구 횟수를 새로 준다
+    let st = -1;
+    try { st = player.getPlayerState(); } catch (e) { return; }
+    if (st === ST_ENDED) { advanceAfterEnd('화면 복귀 · 종료 상태'); return; }
+    if (st !== ST_PAUSED) return;
+    let cur = 0, dur = 0;
+    try { cur = Number(player.getCurrentTime()); } catch (e) { cur = 0; }
+    try { dur = Number(player.getDuration()); } catch (e) { dur = 0; }
+    if (isFinite(dur) && dur > 0 && cur >= dur - 1.5) { advanceAfterEnd('화면 복귀 · 끝난 곡'); return; }
+    scheduleAutoResume('화면 복귀 후 일시정지');
   });
 
   /* =====================================================================
@@ -3284,6 +3517,7 @@
     // 다른 창에서 「이어서 재생하기」로 이어받으면 이 창의 소리만 멈춘다 (nowPlaying은 그대로 둠)
     Store.onTakeover(function () {
       log('🔄 다른 창에서 이어받음 — 이 창의 소리를 멈춥니다');
+      cancelAutoResume();
       clearWatchdog();
       clearEndFallback();
       clearTimeout(retryTimer); retryTimer = null;
@@ -3344,6 +3578,7 @@
       log(ok ? 'Firebase 실시간 연결됨 (손님 신청곡 자동 수신)' : 'Firebase 연결 끊김 — 이 기기에만 저장 중');
     });
     bindUi();
+    setInterval(playbackHealthCheck, HEALTH_MS);   // v6.4: 소리·멈춤 자동 점검(3초)
     const resumeBtn = $('resumeNowBtn');
     if (resumeBtn) resumeBtn.addEventListener('click', resumeFromBanner);
     const resumeCloseBtn = $('resumeCloseBtn');
